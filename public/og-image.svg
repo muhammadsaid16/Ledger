@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <rect width="1200" height="630" fill="#ffffff"/>
+
+  <g aria-label="Ledger">
+    <svg x="88" y="78" width="74" height="74" viewBox="385 101 429 429">
+      <rect x="386" y="102" width="427" height="427" rx="88" fill="#111827"/>
+      <path d="M530 197 H655 C696.4 197 730 230.6 730 272 V364 H647 V306 C647 284.5 629.5 267 608 267 H530 Z" fill="#b45309"/>
+      <path d="M530 197 L469 258 Q463 264 463 275 V357 C463 399.5 497.5 434 540 434 H650 Q662 434 671 425 L730 364 H568 C545.5 364 530 348.5 530 326 Z" fill="#ffffff"/>
+    </svg>
+    <text x="184" y="126" fill="#111827" font-family="Arial, Helvetica, sans-serif" font-size="26" font-weight="700" letter-spacing="3">LEDGER</text>
+  </g>
+
+  <text x="90" y="249" fill="#92400e" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="700" letter-spacing="2.5">HABITS  ·  MONEY  ·  GOALS</text>
+  <text x="90" y="328" fill="#111827" font-family="Arial, Helvetica, sans-serif" font-size="54" font-weight="700" letter-spacing="-1.5">Track habits.</text>
+  <text x="90" y="394" fill="#111827" font-family="Arial, Helvetica, sans-serif" font-size="54" font-weight="700" letter-spacing="-1.5">Manage your money.</text>
+  <text x="92" y="444" fill="#475569" font-family="Arial, Helvetica, sans-serif" font-size="19">Set goals and see your progress in one app.</text>
+
+  <rect x="684" y="78" width="426" height="474" rx="22" fill="#faf9f6" stroke="#e7e5e4" stroke-width="2"/>
+  <text x="724" y="127" fill="#92400e" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="700" letter-spacing="2">WEEKLY VIEW</text>
+  <text x="724" y="174" fill="#111827" font-family="Arial, Helvetica, sans-serif" font-size="26" font-weight="700">Habit check-ins</text>
+  <text x="724" y="204" fill="#64748b" font-family="Arial, Helvetica, sans-serif" font-size="15">Small steps, tracked day by day</text>
+  <line x1="724" y1="228" x2="1070" y2="228" stroke="#e7e5e4" stroke-width="2"/>
+
+  <g fill="#64748b" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="700" text-anchor="middle">
+    <text x="858" y="263">M</text><text x="890" y="263">T</text><text x="922" y="263">W</text>
+    <text x="954" y="263">T</text><text x="986" y="263">F</text><text x="1018" y="263">S</text><text x="1050" y="263">S</text>
+  </g>
+
+  <g fill="#334155" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="600">
+    <text x="724" y="309">Move</text>
+    <text x="724" y="370">Read</text>
+    <text x="724" y="431">Plan</text>
+  </g>
+
+  <g stroke-width="1.5">
+    <rect x="847" y="285" width="22" height="22" rx="5" fill="#b45309" stroke="#b45309"/>
+    <rect x="879" y="285" width="22" height="22" rx="5" fill="#b45309" stroke="#b45309"/>
+    <rect x="911" y="285" width="22" height="22" rx="5" fill="#ffffff" stroke="#d6d3d1"/>
+    <rect x="943" y="285" width="22" height="22" rx="5" fill="#b45309" stroke="#b45309"/>
+    <rect x="975" y="285" width="22" height="22" rx="5" fill="#ffffff" stroke="#d6d3d1"/>
+    <rect x="1007" y="285" width="22" height="22" rx="5" fill="#ffffff" stroke="#d6d3d1"/>
+    <rect x="1039" y="285" width="22" height="22" rx="5" fill="#ffffff" stroke="#d6d3d1"/>
+
+    <rect x="847" y="346" width="22" height="22" rx="5" fill="#b45309" stroke="#b45309"/>
+    <rect x="879" y="346" width="22" height="22" rx="5" fill="#ffffff" stroke="#d6d3d1"/>
+    <rect x="911" y="346" width="22" height="22" rx="5" fill="#b45309" stroke="#b45309"/>
+    <rect x="943" y="346" width="22" height="22" rx="5" fill="#ffffff" stroke="#d6d3d1"/>
+    <rect x="975" y="346" width="22" height="22" rx="5" fill="#b45309" stroke="#b45309"/>
+    <rect x="1007" y="346" width="22" height="22" rx="5" fill="#ffffff" stroke="#d6d3d1"/>
+    <rect x="1039" y="346" width="22" height="22" rx="5" fill="#ffffff" stroke="#d6d3d1"/>
+
+    <rect x="847" y="407" width="22" height="22" rx="5" fill="#ffffff" stroke="#d6d3d1"/>
+    <rect x="879" y="407" width="22" height="22" rx="5" fill="#b45309" stroke="#b45309"/>
+    <rect x="911" y="407" width="22" height="22" rx="5" fill="#ffffff" stroke="#d6d3d1"/>
+    <rect x="943" y="407" width="22" height="22" rx="5" fill="#b45309" stroke="#b45309"/>
+    <rect x="975" y="407" width="22" height="22" rx="5" fill="#ffffff" stroke="#d6d3d1"/>
+    <rect x="1007" y="407" width="22" height="22" rx="5" fill="#ffffff" stroke="#d6d3d1"/>
+    <rect x="1039" y="407" width="22" height="22" rx="5" fill="#ffffff" stroke="#d6d3d1"/>
+  </g>
+
+  <line x1="724" y1="462" x2="1070" y2="462" stroke="#e7e5e4" stroke-width="2"/>
+  <circle cx="734" cy="497" r="5" fill="#b45309"/>
+  <text x="750" y="502" fill="#475569" font-family="Arial, Helvetica, sans-serif" font-size="14">Your routine, at a glance</text>
+</svg>
