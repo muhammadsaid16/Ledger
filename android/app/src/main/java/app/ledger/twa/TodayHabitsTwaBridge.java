@@ -31,9 +31,12 @@ final class TodayHabitsTwaBridge {
     private static volatile boolean relationshipValidated;
     private static volatile boolean channelRequested;
     private static volatile boolean channelReady;
+    private static volatile boolean snapshotReceived;
     private static int channelRequestAttempt;
+    private static int snapshotRequestAttempt;
 
     private static final Runnable RETRY_CHANNEL = TodayHabitsTwaBridge::requestChannel;
+    private static final Runnable REQUEST_SNAPSHOT = TodayHabitsTwaBridge::requestSnapshot;
 
     private static final CustomTabsCallback CALLBACK = new QualityEnforcer() {
         @Override
@@ -42,8 +45,11 @@ final class TodayHabitsTwaBridge {
                 relationshipValidated = false;
                 channelRequested = false;
                 channelReady = false;
+                snapshotReceived = false;
                 channelRequestAttempt = 0;
+                snapshotRequestAttempt = 0;
                 MAIN_HANDLER.removeCallbacks(RETRY_CHANNEL);
+                MAIN_HANDLER.removeCallbacks(REQUEST_SNAPSHOT);
             } else if (navigationEvent == NAVIGATION_FINISHED) {
                 CustomTabsSession active = session;
                 if (active != null) {
@@ -72,6 +78,8 @@ final class TodayHabitsTwaBridge {
             channelReady = true;
             MAIN_HANDLER.removeCallbacks(RETRY_CHANNEL);
             Log.i(TAG, "Ledger message channel is ready.");
+            // The first native message gives the page its reply port.
+            MAIN_HANDLER.post(REQUEST_SNAPSHOT);
         }
 
         @Override
@@ -94,7 +102,11 @@ final class TodayHabitsTwaBridge {
             relationshipValidated = false;
             channelRequested = false;
             channelReady = false;
+            snapshotReceived = false;
             channelRequestAttempt = 0;
+            snapshotRequestAttempt = 0;
+            MAIN_HANDLER.removeCallbacks(RETRY_CHANNEL);
+            MAIN_HANDLER.removeCallbacks(REQUEST_SNAPSHOT);
         } catch (ReflectiveOperationException error) {
             Log.e(TAG, "Could not access the TWA session for habit sync.", error);
         }
@@ -130,10 +142,24 @@ final class TodayHabitsTwaBridge {
             int synced = TodayHabitsWidgetStore.mergeLedgerSnapshot(
                     Application.getInstance(), snapshot);
             WidgetTheme.rememberAppTheme(Application.getInstance(), snapshot.optString("themeId", ""));
+            snapshotReceived = true;
+            MAIN_HANDLER.removeCallbacks(REQUEST_SNAPSHOT);
             TodayHabitsWidgetProvider.refreshAll(Application.getInstance());
             Log.i(TAG, "Synced " + synced + " Ledger habits into Android storage.");
         } catch (JSONException error) {
             Log.w(TAG, "Ignoring invalid Ledger habit snapshot.", error);
+        }
+    }
+
+    private static void requestSnapshot() {
+        CustomTabsSession active = session;
+        if (active == null || !channelReady || snapshotReceived) return;
+        int result = active.postMessage("{\"type\":\"request_snapshot\"}", null);
+        Log.i(TAG, "Requested Ledger widget data; result=" + result + ".");
+        // A slow app load can finish after the channel becomes ready. Once the page
+        // receives the port it also publishes whenever its saved data finishes loading.
+        if (!snapshotReceived && snapshotRequestAttempt < RETRY_DELAYS_MS.length) {
+            MAIN_HANDLER.postDelayed(REQUEST_SNAPSHOT, RETRY_DELAYS_MS[snapshotRequestAttempt++]);
         }
     }
 
