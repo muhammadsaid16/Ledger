@@ -12,7 +12,6 @@ import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Collections;
 import java.util.Locale;
@@ -172,6 +171,7 @@ final class TodayHabitsWidgetStore {
                 if (!cleanedUnit.isEmpty()) habit.put("unit", cleanedUnit);
             }
             habit.put("source", "android");
+            habit.put("updatedAt", System.currentTimeMillis());
             habit.put("createdAt", new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US)
                     .format(new Date()));
             habits.put(habit);
@@ -268,86 +268,6 @@ final class TodayHabitsWidgetStore {
         return false;
     }
 
-    /** Merges the current Ledger page snapshot into Android-owned widget storage. */
-    static synchronized int mergeLedgerSnapshot(Context context, JSONObject snapshot)
-            throws JSONException {
-        JSONArray sourceHabits = snapshot.optJSONArray("habits");
-        if (sourceHabits == null) throw new JSONException("Snapshot does not contain habits.");
-        ensureMigrated(context);
-
-        Map<String, JSONObject> merged = new LinkedHashMap<>();
-        JSONArray storedHabits = readArray(context, HABITS_KEY);
-        for (int i = 0; i < storedHabits.length(); i++) {
-            JSONObject habit = storedHabits.optJSONObject(i);
-            if (habit == null) continue;
-            String id = habit.optString("id", "").trim();
-            if (id.isEmpty() || "ledger".equals(habit.optString("source"))) continue;
-            merged.put(id, habit);
-        }
-
-        java.util.HashSet<String> ledgerIds = new java.util.HashSet<>();
-        JSONArray syncedHabits = new JSONArray();
-        for (int i = 0; i < sourceHabits.length(); i++) {
-            JSONObject original = sourceHabits.optJSONObject(i);
-            if (original == null) continue;
-            String id = original.optString("id", "").trim();
-            String title = original.optString("title", "").trim();
-            if (id.isEmpty() || title.isEmpty()) continue;
-
-            JSONObject habit = new JSONObject(original.toString());
-            JSONArray days = habit.optJSONArray("scheduleDays");
-            if (days == null) {
-                days = new JSONArray();
-                for (int day = 1; day <= 7; day++) days.put(day);
-                habit.put("scheduleDays", days);
-            }
-            habit.put("source", "ledger");
-            merged.put(id, habit);
-            ledgerIds.add(id);
-            syncedHabits.put(habit);
-        }
-
-        JSONArray resultHabits = new JSONArray();
-        for (JSONObject habit : merged.values()) resultHabits.put(habit);
-        writeArray(context, HABITS_KEY, resultHabits);
-
-        String snapshotDate = snapshot.optString("date", today());
-        long lastSyncAt = getLastSyncAt(context);
-        JSONArray storedEntries = readArray(context, ENTRIES_KEY);
-        Map<String, JSONObject> incomingEntries = new HashMap<>();
-        JSONArray sourceEntries = snapshot.optJSONArray("entries");
-        if (sourceEntries != null) {
-            for (int i = 0; i < sourceEntries.length(); i++) {
-                JSONObject entry = sourceEntries.optJSONObject(i);
-                if (entry == null || !ledgerIds.contains(entry.optString("habitId"))) continue;
-                if (!snapshotDate.equals(entry.optString("date"))) continue;
-                incomingEntries.put(entry.optString("habitId"), entry);
-            }
-        }
-
-        JSONArray resultEntries = new JSONArray();
-        for (int i = 0; i < storedEntries.length(); i++) {
-            JSONObject entry = storedEntries.optJSONObject(i);
-            if (entry == null) continue;
-            if (snapshotDate.equals(entry.optString("date"))
-                    && ledgerIds.contains(entry.optString("habitId"))) {
-                JSONObject incoming = incomingEntries.get(entry.optString("habitId"));
-                long localUpdatedAt = entry.optLong("updatedAt", 0L);
-                long ledgerUpdatedAt = incoming == null ? 0L : incoming.optLong("updatedAt", 0L);
-                if (localUpdatedAt <= lastSyncAt || ledgerUpdatedAt > localUpdatedAt) continue;
-                incomingEntries.remove(entry.optString("habitId"));
-            }
-            resultEntries.put(entry);
-        }
-
-        for (JSONObject entry : incomingEntries.values()) {
-            resultEntries.put(new JSONObject(entry.toString()));
-        }
-        writeArray(context, ENTRIES_KEY, resultEntries);
-        preferences(context).edit().putLong(LAST_SYNC_KEY, System.currentTimeMillis()).commit();
-        return syncedHabits.length();
-    }
-
     private static Map<String, JSONObject> getTodayEntries(Context context) {
         JSONArray entries = readArray(context, ENTRIES_KEY);
         Map<String, JSONObject> result = new HashMap<>();
@@ -391,9 +311,17 @@ final class TodayHabitsWidgetStore {
         }
     }
 
-    private static void ensureMigrated(Context context) {
+    static void ensureMigrated(Context context) {
         SharedPreferences prefs = preferences(context);
-        if (prefs.contains(HABITS_KEY)) return;
+        LedgerDatabase database = LedgerDatabase.get(context);
+        if (database.records().find("_meta", "preferencesMigrated") != null) return;
+        if (prefs.contains(HABITS_KEY)) {
+            try {
+                migrateArrays(context, new JSONArray(prefs.getString(HABITS_KEY, "[]")),
+                        new JSONArray(prefs.getString(ENTRIES_KEY, "[]")));
+                return;
+            } catch (JSONException error) { throw new IllegalStateException("Could not migrate saved habits", error); }
+        }
         JSONArray habits = new JSONArray();
         JSONArray entries = new JSONArray();
         String raw = prefs.getString(LEGACY_SNAPSHOT_KEY, "{}");
@@ -417,8 +345,24 @@ final class TodayHabitsWidgetStore {
             entries = applyLegacyActions(prefs.getString(LEGACY_ACTIONS_KEY, "[]"), entries);
         } catch (JSONException ignored) {
         }
-        writeArray(context, HABITS_KEY, habits);
-        writeArray(context, ENTRIES_KEY, entries);
+        migrateArrays(context, habits, entries);
+    }
+
+    private static void migrateArrays(Context context, JSONArray habits, JSONArray entries) {
+        LedgerDatabase database = LedgerDatabase.get(context);
+        database.runInTransaction(() -> {
+            LedgerRepository.replace(context, "habits", habits);
+            LedgerRepository.replace(context, "entries", entries);
+            if (!WidgetTheme.MATCH_LEDGER.equals(WidgetTheme.selection(context))) {
+                JSONObject setting = new JSONObject();
+                try {
+                    setting.put("key", "activeThemeId").put("value", WidgetTheme.get(context).id)
+                            .put("updatedAt", System.currentTimeMillis());
+                } catch (JSONException error) { throw new IllegalStateException(error); }
+                database.records().put(new LedgerRecord("settings", "activeThemeId", setting.toString()));
+            }
+            database.records().put(new LedgerRecord("_meta", "preferencesMigrated", "true"));
+        });
     }
 
     private static JSONArray applyLegacyActions(String raw, JSONArray entries) throws JSONException {
@@ -445,15 +389,11 @@ final class TodayHabitsWidgetStore {
 
     private static JSONArray readArray(Context context, String key) {
         ensureMigrated(context);
-        try {
-            return new JSONArray(preferences(context).getString(key, "[]"));
-        } catch (JSONException ignored) {
-            return new JSONArray();
-        }
+        return LedgerRepository.read(context, HABITS_KEY.equals(key) ? "habits" : "entries");
     }
 
     private static void writeArray(Context context, String key, JSONArray value) {
-        preferences(context).edit().putString(key, value.toString()).commit();
+        LedgerRepository.replace(context, HABITS_KEY.equals(key) ? "habits" : "entries", value);
     }
 
     private static SharedPreferences preferences(Context context) {

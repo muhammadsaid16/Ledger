@@ -109,6 +109,20 @@ final class WidgetTheme {
             throw new IllegalArgumentException("Unknown Ledger theme: " + id);
         }
         preferences(context).edit().putString(SELECTION, id).apply();
+        if (!MATCH_LEDGER.equals(id)) LedgerRepository.IO.execute(() -> {
+            try {
+                JSONObject patch = new JSONObject().put("key", "activeThemeId").put("value", id)
+                        .put("updatedAt", System.currentTimeMillis());
+                JSONObject change = new JSONObject().put("table", "settings").put("key", "activeThemeId").put("patch", patch);
+                LedgerRepository.apply(context, java.util.UUID.randomUUID().toString(), new JSONArray().put(change));
+            } catch (JSONException error) { throw new IllegalStateException(error); }
+        });
+    }
+
+    static void syncAppTheme(Context context, String id) {
+        if (find(context, id) == null) return;
+        rememberAppTheme(context, id);
+        if (!MATCH_LEDGER.equals(selection(context))) preferences(context).edit().putString(SELECTION, id).apply();
     }
 
     static void rememberAppTheme(Context context, String id) {

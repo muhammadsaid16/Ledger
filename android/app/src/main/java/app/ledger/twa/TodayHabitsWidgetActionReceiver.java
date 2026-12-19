@@ -8,18 +8,23 @@ public class TodayHabitsWidgetActionReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context context, Intent intent) {
         if (!TodayHabitsWidgetProvider.ACTION_TOGGLE.equals(intent.getAction())) return;
-        String habitId = intent.getStringExtra(TodayHabitsWidgetProvider.EXTRA_HABIT_ID);
-        String date = intent.getStringExtra(TodayHabitsWidgetProvider.EXTRA_DATE);
-        String operation = intent.getStringExtra(TodayHabitsWidgetProvider.EXTRA_OPERATION);
-        if (TodayHabitsWidgetProvider.OP_INCREASE.equals(operation)) {
-            TodayHabitsWidgetStore.stepValue(context, habitId, date, 1);
-        } else if (TodayHabitsWidgetProvider.OP_DECREASE.equals(operation)) {
-            TodayHabitsWidgetStore.stepValue(context, habitId, date, -1);
-        } else if (operation == null || TodayHabitsWidgetProvider.OP_TOGGLE.equals(operation)) {
-            TodayHabitsWidgetStore.toggle(context, habitId, date);
-        } else {
-            return;
-        }
-        TodayHabitsWidgetProvider.refreshAll(context);
+        final PendingResult pending = goAsync();
+        LedgerRepository.IO.execute(() -> {
+            try {
+                String habitId = intent.getStringExtra(TodayHabitsWidgetProvider.EXTRA_HABIT_ID);
+                String date = intent.getStringExtra(TodayHabitsWidgetProvider.EXTRA_DATE);
+                String operation = intent.getStringExtra(TodayHabitsWidgetProvider.EXTRA_OPERATION);
+                if (TodayHabitsWidgetProvider.OP_INCREASE.equals(operation)) {
+                    TodayHabitsWidgetStore.stepValue(context, habitId, date, 1);
+                } else if (TodayHabitsWidgetProvider.OP_DECREASE.equals(operation)) {
+                    TodayHabitsWidgetStore.stepValue(context, habitId, date, -1);
+                } else if (operation == null || TodayHabitsWidgetProvider.OP_TOGGLE.equals(operation)) {
+                    TodayHabitsWidgetStore.toggle(context, habitId, date);
+                } else {
+                    return;
+                }
+                TodayHabitsWidgetProvider.refreshAll(context);
+            } finally { pending.finish(); }
+        });
     }
 }

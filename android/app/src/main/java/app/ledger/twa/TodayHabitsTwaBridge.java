@@ -34,6 +34,9 @@ final class TodayHabitsTwaBridge {
     private static volatile boolean snapshotReceived;
     private static int channelRequestAttempt;
     private static int snapshotRequestAttempt;
+    private static String transferId;
+    private static String[] transferChunks;
+    private static int receivedChunks;
 
     private static final Runnable RETRY_CHANNEL = TodayHabitsTwaBridge::requestChannel;
     private static final Runnable REQUEST_SNAPSHOT = TodayHabitsTwaBridge::requestSnapshot;
@@ -133,28 +136,50 @@ final class TodayHabitsTwaBridge {
     }
 
     private static void receive(String rawMessage) {
-        try {
-            JSONObject message = new JSONObject(rawMessage);
-            if (!"snapshot".equals(message.optString("type"))) return;
-            JSONObject snapshot = message.optJSONObject("snapshot");
-            if (snapshot == null) return;
-
-            int synced = TodayHabitsWidgetStore.mergeLedgerSnapshot(
-                    Application.getInstance(), snapshot);
-            WidgetTheme.rememberAppTheme(Application.getInstance(), snapshot.optString("themeId", ""));
-            snapshotReceived = true;
-            MAIN_HANDLER.removeCallbacks(REQUEST_SNAPSHOT);
-            TodayHabitsWidgetProvider.refreshAll(Application.getInstance());
-            Log.i(TAG, "Synced " + synced + " Ledger habits into Android storage.");
-        } catch (JSONException error) {
-            Log.w(TAG, "Ignoring invalid Ledger habit snapshot.", error);
-        }
+        LedgerRepository.IO.execute(() -> {
+            try {
+                JSONObject message = new JSONObject(rawMessage);
+                if (!"migration_chunk".equals(message.optString("type"))) return;
+                int total = message.getInt("total");
+                int index = message.getInt("index");
+                String data = message.getString("data");
+                String id = message.getString("transferId");
+                if (total < 1 || total > 400 || index < 0 || index >= total || data.length() > 40000) return;
+                MAIN_HANDLER.removeCallbacks(REQUEST_SNAPSHOT);
+                if (!id.equals(transferId)) {
+                    if (index != 0) return;
+                    transferId = id;
+                    transferChunks = new String[total];
+                    receivedChunks = 0;
+                }
+                if (transferChunks == null || total != transferChunks.length) return;
+                if (transferChunks[index] == null) receivedChunks++;
+                transferChunks[index] = data;
+                if (receivedChunks != total) return;
+                StringBuilder raw = new StringBuilder();
+                for (String chunk : transferChunks) raw.append(chunk);
+                LedgerRepository.importBrowser(Application.getInstance(), new JSONObject(raw.toString()));
+                snapshotReceived = true;
+                MAIN_HANDLER.removeCallbacks(REQUEST_SNAPSHOT);
+                transferChunks = null;
+                TodayHabitsWidgetProvider.refreshAll(Application.getInstance());
+                android.content.Intent app = new android.content.Intent(Application.getInstance(), LauncherActivity.class);
+                app.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK
+                        | android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP | android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                Application.getInstance().startActivity(app);
+                Log.i(TAG, "Previous Ledger data imported into the shared Android database.");
+            } catch (JSONException | RuntimeException error) {
+                transferId = null;
+                transferChunks = null;
+                Log.w(TAG, "Could not import previous Ledger data.", error);
+            }
+        });
     }
 
     private static void requestSnapshot() {
         CustomTabsSession active = session;
         if (active == null || !channelReady || snapshotReceived) return;
-        int result = active.postMessage("{\"type\":\"request_snapshot\"}", null);
+        int result = active.postMessage("{\"type\":\"request_migration\"}", null);
         Log.i(TAG, "Requested Ledger widget data; result=" + result + ".");
         // A slow app load can finish after the channel becomes ready. Once the page
         // receives the port it also publishes whenever its saved data finishes loading.

@@ -8,9 +8,13 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "signal": "node server/signal.mjs",
-    "test": "node --test tests/"
+    "test": "node --test tests/",
+    "build:android:web": "tsc && vite build --outDir dist-native && node scripts/prepare-android-assets.mjs",
+    "android:sync": "npm run build:android:web && cap copy android"
   },
   "dependencies": {
+    "@capacitor/android": "^7.6.11",
+    "@capacitor/core": "^7.6.11",
     "clsx": "^2.1.1",
     "dexie": "^4.4.7",
     "dexie-react-hooks": "^4.4.0",
@@ -24,6 +28,7 @@
   },
   "devDependencies": {
     "@bubblewrap/cli": "^1.27.0",
+    "@capacitor/cli": "^7.6.11",
     "@types/react": "^18.3.18",
     "@types/react-dom": "^18.3.5",
     "@vitejs/plugin-react": "^4.3.4",

@@ -1,6 +1,7 @@
 import { Habit, HabitEntry, CellState, ConsistencyStats } from './types';
 import { db, requestPersistentStorage } from './db';
 import { syncManager } from './sync/syncManager';
+import { isNativeLedger, saveNativeDiff, retryNativeWrites } from './nativeStore';
 
 /**
  * The day of the week analysis only names a day when the record can carry it:
@@ -218,7 +219,15 @@ export function clearAllData(): { habits: Habit[]; entries: HabitEntry[] } {
   return { habits: [], entries: [] };
 }
 
-export function saveHabits(habits: Habit[]) {
+export function saveHabits(habits: Habit[], previous?: Habit[]) {
+  if (isNativeLedger) {
+    void saveNativeDiff('habits', habits, previous)
+      .then(retryNativeWrites)
+      .then(() => db.habits.toArray())
+      .then(canonical => syncManager.recordLocal('habits', canonical, false))
+      .catch(error => console.error('Could not save native habits:', error));
+    return;
+  }
   saveHabitsToLocalStorage(habits);
 
   // Upsert only. Records that the user removed are deleted by the sync layer,
@@ -233,7 +242,15 @@ export function saveHabits(habits: Habit[]) {
   void syncManager.recordLocal('habits', habits);
 }
 
-export function saveEntries(entries: HabitEntry[]) {
+export function saveEntries(entries: HabitEntry[], previous?: HabitEntry[]) {
+  if (isNativeLedger) {
+    void saveNativeDiff('entries', entries, previous)
+      .then(retryNativeWrites)
+      .then(() => db.entries.toArray())
+      .then(canonical => syncManager.recordLocal('entries', canonical, false))
+      .catch(error => console.error('Could not save native entries:', error));
+    return;
+  }
   saveEntriesToLocalStorage(entries);
 
   db.transaction('rw', db.entries, async () => {

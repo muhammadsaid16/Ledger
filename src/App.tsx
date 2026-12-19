@@ -41,9 +41,11 @@ import {
 import { MoneyAccount, MoneyBudget, MoneyTransaction } from './money/types';
 import { CoachSettings, isCoachSettings, saveCoachSettings } from './coach/settings';
 import { publishWidgetSnapshot, setWidgetAppReady } from './widgetBridge';
+import { isNativeLedger, nativeLaunchView, setNativeTheme } from './nativeStore';
+import { NativeMigrationNotice, LegacyMigrationNotice } from './components/NativeMigrationNotice';
 
 export const App: React.FC = () => {
-  const [currentTab, setCurrentTab] = useState<NavTab>('dashboard');
+  const [currentTab, setCurrentTab] = useState<NavTab>(nativeLaunchView);
   const [activeModule, setActiveModule] = useState<AppModule>('habits');
   const [data, setData] = useState<{ habits: Habit[]; entries: HabitEntry[] }>(getInitialData);
   const [userName, setUserName] = useState<string>(getSavedUserName);
@@ -78,6 +80,27 @@ export const App: React.FC = () => {
     });
 
     loadMoney().then((moneyData) => setMoney(moneyData));
+  }, []);
+
+  useEffect(() => {
+    if (!isNativeLedger) return;
+    const refresh = () => {
+      setCurrentThemeId(getSavedThemeId());
+      void loadFromDexie().then(fresh => {
+        setData(fresh);
+        syncManager.confirmAppState(fresh.habits, fresh.entries);
+        void syncManager.recordLocal('habits', fresh.habits, false);
+        void syncManager.recordLocal('entries', fresh.entries, false);
+      });
+      void loadMoney().then(setMoney);
+    };
+    const openHabits = () => setCurrentTab('habits');
+    window.addEventListener('ledger:native-changed', refresh);
+    window.addEventListener('ledger:open-habits', openHabits);
+    return () => {
+      window.removeEventListener('ledger:native-changed', refresh);
+      window.removeEventListener('ledger:open-habits', openHabits);
+    };
   }, []);
 
   // Keep the Android-owned widget in sync whenever the Ledger page is opened.
@@ -195,6 +218,7 @@ export const App: React.FC = () => {
   // Apply theme & UI scale on mount and change
   useEffect(() => {
     applyTheme(currentThemeId);
+    setNativeTheme(currentThemeId);
   }, [currentThemeId]);
 
   useEffect(() => {
@@ -312,7 +336,7 @@ export const App: React.FC = () => {
     }
 
     setData((prev) => ({ ...prev, entries: updatedEntries }));
-    saveEntries(updatedEntries);
+    saveEntries(updatedEntries, entries);
   };
 
   const handleUpdateNote = (habitId: string, date: string, note: string) => {
@@ -340,7 +364,7 @@ export const App: React.FC = () => {
     }
 
     setData((prev) => ({ ...prev, entries: updatedEntries }));
-    saveEntries(updatedEntries);
+    saveEntries(updatedEntries, entries);
   };
 
   const handleAddHabit = (newHabitData: Omit<Habit, 'id' | 'createdAt'>) => {
@@ -352,7 +376,7 @@ export const App: React.FC = () => {
 
     const updatedHabits = [...habits, newHabit];
     setData((prev) => ({ ...prev, habits: updatedHabits }));
-    saveHabits(updatedHabits);
+    saveHabits(updatedHabits, habits);
   };
 
   const handleUpdateSchedule = (habitId: string, days: DayOfWeek[]) => {
@@ -360,7 +384,7 @@ export const App: React.FC = () => {
       h.id === habitId ? { ...h, scheduleDays: days } : h
     );
     setData((prev) => ({ ...prev, habits: updatedHabits }));
-    saveHabits(updatedHabits);
+    saveHabits(updatedHabits, habits);
   };
 
   const handleEditHabit = (
@@ -387,7 +411,7 @@ export const App: React.FC = () => {
         : h
     );
     setData((prev) => ({ ...prev, habits: updatedHabits }));
-    saveHabits(updatedHabits);
+    saveHabits(updatedHabits, habits);
   };
 
   const handleDeleteHabit = (habitId: string) => {
@@ -395,7 +419,7 @@ export const App: React.FC = () => {
       h.id === habitId ? { ...h, archived: true } : h
     );
     setData((prev) => ({ ...prev, habits: updatedHabits }));
-    saveHabits(updatedHabits);
+    saveHabits(updatedHabits, habits);
   };
 
   const handleResetDemo = () => {
@@ -417,6 +441,8 @@ export const App: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-ob-canvas text-ob-text flex flex-col lg:flex-row transition-colors duration-200">
+      <NativeMigrationNotice />
+      <LegacyMigrationNotice />
       {/* Sidebar Navigation */}
       <Sidebar
         currentTab={currentTab}

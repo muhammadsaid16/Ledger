@@ -17,7 +17,12 @@ public class TodayHabitsWidgetService extends RemoteViewsService {
         private List<TodayHabitsWidgetStore.HabitRow> habits;
         private WidgetTheme.Palette theme;
 
-        @Override public void onCreate() { load(); }
+        @Override public void onCreate() {
+            // Service creation runs on the main thread. Android loads rows through
+            // onDataSetChanged on the binder worker before reading the collection.
+            theme = WidgetTheme.get(TodayHabitsWidgetService.this);
+            habits = java.util.Collections.emptyList();
+        }
         @Override public void onDataSetChanged() { load(); }
         @Override public void onDestroy() { habits = null; }
         @Override public int getCount() { return habits == null ? 0 : habits.size(); }

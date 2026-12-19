@@ -24,3 +24,9 @@ android/app/build/
 # Local verification artifacts
 .reticle/
 .verify/
+
+# Bundled Capacitor web output
+dist-native/
+android/app/src/main/assets/public/
+android/app/src/main/assets/capacitor.config.json
+android/app/src/main/assets/capacitor.plugins.json

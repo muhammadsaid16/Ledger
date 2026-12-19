@@ -827,7 +827,7 @@ class SyncManager {
    * against the last known state, stamps the changed records and pushes them
    * to the paired device.
    */
-  async recordLocal(table: SyncTable, records: any[]): Promise<void> {
+  async recordLocal(table: SyncTable, records: any[], persistChanges = true): Promise<void> {
     if (this.suppressBroadcast > 0) return;
     await this.ready;
 
@@ -863,8 +863,12 @@ class SyncManager {
 
       const previous = this.baseline[table].get(key);
       if (!previous || contentSignature(previous) !== contentSignature(record)) {
-        record.updatedAt = now;
-        record.updatedBy = this.deviceId;
+        // Native writes are already committed to Room. Broadcasting them must not
+        // rewrite a stale whole record over a concurrent widget field change.
+        if (persistChanges) {
+          record.updatedAt = now;
+          record.updatedBy = this.deviceId;
+        }
         changed.push(record);
       }
     }
@@ -883,7 +887,7 @@ class SyncManager {
     if (changed.length === 0 && removed.length === 0 && dropped.length === 0) return;
 
     try {
-      if (changed.length > 0) {
+      if (persistChanges && changed.length > 0) {
         await TABLE_STORES[table].put(changed);
       }
 

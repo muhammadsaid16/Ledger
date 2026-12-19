@@ -1,3 +1,4 @@
+import { isNativeLedger, importPreviousLedger, exportNativeBackup, restoreNativeBackup } from '../nativeStore';
 import React, { useState, useEffect } from 'react';
 import { Globe, Shield, RefreshCw, Sparkles, Palette, Volume2, Download, Upload, Keyboard, Check, Maximize2, Edit3, X, Trash2, Monitor, Smartphone, CheckCircle2, Trophy, KeyRound, Eye, EyeOff, Loader2, Bot, AlertTriangle } from 'lucide-react';
 import { sound } from '../audio';
@@ -127,6 +128,11 @@ export const AccountView: React.FC<AccountViewProps> = ({
   const handleExport = async () => {
     sound.playClick();
     const json = await exportBackupJSON();
+    if (isNativeLedger) {
+      try { await exportNativeBackup(json); }
+      catch { setImportStatus('Could not save the backup. Please try again.'); }
+      return;
+    }
     const blob = new Blob([json], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -141,12 +147,12 @@ export const AccountView: React.FC<AccountViewProps> = ({
     if (!file) return;
 
     const reader = new FileReader();
-    reader.onload = (event) => {
+    reader.onload = async (event) => {
       try {
         const content = event.target?.result as string;
-        const result = importBackupJSON(content);
+        const result = isNativeLedger ? await restoreNativeBackup(content) : importBackupJSON(content);
         sound.playComplete();
-        onDataImported(result);
+        onDataImported({ habits: result.habits, entries: result.entries });
         setImportStatus('Backup restored successfully!');
         setTimeout(() => setImportStatus(null), 3500);
       } catch (err: any) {
@@ -303,6 +309,14 @@ export const AccountView: React.FC<AccountViewProps> = ({
           </div>
         </div>
 
+        {isNativeLedger && <div className="rounded-xl border border-ob-line bg-ob-s1 p-5">
+          <h3 className="font-bold text-ob-text">Previous Ledger data</h3>
+          <p className="mt-2 text-sm text-ob-muted">Bring habits and history from the previous Android app. Existing records are merged by their original IDs.</p>
+          <button className="mt-3 min-h-12 rounded-lg bg-ob-gold px-4 text-sm font-semibold text-ob-on-gold" onClick={() => {
+            void importPreviousLedger().catch(() => setImportStatus('Could not open the previous app. Restore a JSON backup below instead.'));
+          }}>Import previous Ledger</button>
+        </div>}
+
         {/* App Downloads & Installation for PC and Android */}
         <div className="rounded-xl border border-ob-line bg-ob-sidebar p-5 space-y-4 shadow-sm">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -357,14 +371,14 @@ export const AccountView: React.FC<AccountViewProps> = ({
                 <div>
                   <div className="text-xs font-bold text-ob-text">Android App (APK & Web App)</div>
                   <div className="text-[11px] text-ob-dim mt-0.5 leading-relaxed">
-                    The APK includes a native Android habit screen and offline home-screen widget. Open full Ledger from Android to sync your habits automatically.
+                    The Android app and home-screen widget share the same offline habit records. Add or complete a habit in either place.
                   </div>
                 </div>
               </div>
 
               <div className="flex items-center gap-2 pt-1">
                 <a
-                  href="/downloads/ledger.apk?v=1.3.6"
+                  href="https://ledger-v7.vercel.app/downloads/ledger.apk?v=1.4.0"
                   download="ledger.apk"
                   className="flex-1 py-2.5 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-sm active:scale-[0.98] text-center"
                 >

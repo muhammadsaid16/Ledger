@@ -29,13 +29,21 @@ public class TodayHabitsWidgetProvider extends AppWidgetProvider {
 
     @Override
     public void onUpdate(Context context, AppWidgetManager manager, int[] widgetIds) {
-        for (int widgetId : widgetIds) updateWidget(context, manager, widgetId);
+        final PendingResult pending = goAsync();
+        LedgerRepository.IO.execute(() -> {
+            try { for (int widgetId : widgetIds) updateWidget(context, manager, widgetId); }
+            finally { pending.finish(); }
+        });
     }
 
     @Override
     public void onAppWidgetOptionsChanged(Context context, AppWidgetManager manager,
             int widgetId, Bundle newOptions) {
-        updateWidget(context, manager, widgetId);
+        final PendingResult pending = goAsync();
+        LedgerRepository.IO.execute(() -> {
+            try { updateWidget(context, manager, widgetId); }
+            finally { pending.finish(); }
+        });
     }
 
     @Override
@@ -46,11 +54,19 @@ public class TodayHabitsWidgetProvider extends AppWidgetProvider {
                 || Intent.ACTION_TIME_CHANGED.equals(action)
                 || Intent.ACTION_TIMEZONE_CHANGED.equals(action)
                 || Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)) {
-            refreshAll(context);
+            final PendingResult pending = goAsync();
+            LedgerRepository.IO.execute(() -> {
+                try { refreshNow(context); }
+                finally { pending.finish(); }
+            });
         }
     }
 
     static void refreshAll(Context context) {
+        LedgerRepository.IO.execute(() -> refreshNow(context.getApplicationContext()));
+    }
+
+    private static void refreshNow(Context context) {
         AppWidgetManager manager = AppWidgetManager.getInstance(context);
         int[] ids = manager.getAppWidgetIds(new ComponentName(context, TodayHabitsWidgetProvider.class));
         for (int widgetId : ids) updateWidget(context, manager, widgetId);

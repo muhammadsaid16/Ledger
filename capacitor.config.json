@@ -1,0 +1,7 @@
+{
+  "appId": "app.ledger.twa",
+  "appName": "Ledger",
+  "webDir": "dist-native",
+  "server": { "androidScheme": "https" },
+  "android": { "backgroundColor": "#fffbeb" }
+}
