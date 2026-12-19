@@ -33,17 +33,19 @@ final class TodayHabitsWidgetStore {
         final String title;
         final String description;
         final int targetValue;
+        final int currentValue;
         final String unit;
         final List<Integer> scheduleDays;
         final boolean completed;
         final boolean scheduledToday;
 
-        HabitRow(String id, String title, String description, int targetValue, String unit,
+        HabitRow(String id, String title, String description, int targetValue, int currentValue, String unit,
                 List<Integer> scheduleDays, boolean completed, boolean scheduledToday) {
             this.id = id;
             this.title = title;
             this.description = description;
             this.targetValue = targetValue;
+            this.currentValue = currentValue;
             this.unit = unit;
             this.scheduleDays = Collections.unmodifiableList(scheduleDays);
             this.completed = completed;
@@ -64,7 +66,7 @@ final class TodayHabitsWidgetStore {
     static synchronized List<HabitRow> getAllHabits(Context context) {
         ensureMigrated(context);
         JSONArray habits = readArray(context, HABITS_KEY);
-        Map<String, Boolean> completed = getTodayCompletionMap(context);
+        Map<String, JSONObject> entries = getTodayEntries(context);
         int day = dayOfWeek();
         List<HabitRow> rows = new ArrayList<>();
         for (int i = 0; i < habits.length(); i++) {
@@ -82,14 +84,21 @@ final class TodayHabitsWidgetStore {
                     }
                 }
             }
+            JSONObject entry = entries.get(id);
+            boolean completed = entry != null && entry.optBoolean("completed");
+            int targetValue = Math.max(0, habit.optInt("targetValue", 0));
+            int currentValue = entry == null ? 0
+                    : Math.max(0, entry.optInt("currentValue", completed ? targetValue : 0));
+            if (completed) currentValue = Math.max(currentValue, targetValue);
             rows.add(new HabitRow(
                     id,
                     habit.optString("title", "Habit"),
                     habit.optString("description", ""),
-                    Math.max(0, habit.optInt("targetValue", 0)),
+                    targetValue,
+                    currentValue,
                     habit.optString("unit", ""),
                     scheduleDays,
-                    Boolean.TRUE.equals(completed.get(id)),
+                    completed,
                     isScheduled(habit.optJSONArray("scheduleDays"), day)));
         }
         return rows;
@@ -113,7 +122,8 @@ final class TodayHabitsWidgetStore {
             }
         }
         if (selected == null) return false;
-        writeCompletion(context, habitId, !selected.completed);
+        writeCompletion(context, selected, !selected.completed,
+                selected.completed ? 0 : Math.max(1, selected.targetValue));
         return true;
     }
 
@@ -121,9 +131,23 @@ final class TodayHabitsWidgetStore {
         if (habitId == null) return false;
         for (HabitRow row : getTodayHabits(context)) {
             if (row.id.equals(habitId)) {
-                if (row.completed != completed) writeCompletion(context, habitId, completed);
+                if (row.completed != completed) writeCompletion(context, row, completed,
+                        completed ? Math.max(1, row.targetValue) : 0);
                 return true;
             }
+        }
+        return false;
+    }
+
+    static synchronized boolean stepValue(Context context, String habitId, String date, int delta) {
+        if (habitId == null || !today().equals(date) || (delta != -1 && delta != 1)) return false;
+        for (HabitRow habit : getTodayHabits(context)) {
+            if (!habit.id.equals(habitId) || habit.targetValue <= 0) continue;
+            long maximum = Math.min(Integer.MAX_VALUE, (long) habit.targetValue * 2);
+            int next = (int) Math.max(0L, Math.min(maximum,
+                    (long) habit.currentValue + delta));
+            writeCompletion(context, habit, next >= habit.targetValue, next);
+            return true;
         }
         return false;
     }
@@ -311,6 +335,7 @@ final class TodayHabitsWidgetStore {
                 long localUpdatedAt = entry.optLong("updatedAt", 0L);
                 long ledgerUpdatedAt = incoming == null ? 0L : incoming.optLong("updatedAt", 0L);
                 if (localUpdatedAt <= lastSyncAt || ledgerUpdatedAt > localUpdatedAt) continue;
+                incomingEntries.remove(entry.optString("habitId"));
             }
             resultEntries.put(entry);
         }
@@ -323,37 +348,42 @@ final class TodayHabitsWidgetStore {
         return syncedHabits.length();
     }
 
-    private static Map<String, Boolean> getTodayCompletionMap(Context context) {
+    private static Map<String, JSONObject> getTodayEntries(Context context) {
         JSONArray entries = readArray(context, ENTRIES_KEY);
-        Map<String, Boolean> completed = new HashMap<>();
+        Map<String, JSONObject> result = new HashMap<>();
         String today = today();
         for (int i = 0; i < entries.length(); i++) {
             JSONObject entry = entries.optJSONObject(i);
             if (entry != null && today.equals(entry.optString("date"))) {
-                completed.put(entry.optString("habitId"), entry.optBoolean("completed"));
+                result.put(entry.optString("habitId"), entry);
             }
         }
-        return completed;
+        return result;
     }
 
-    private static void writeCompletion(Context context, String habitId, boolean completed) {
+    private static void writeCompletion(Context context, HabitRow habit, boolean completed, int value) {
         JSONArray entries = readArray(context, ENTRIES_KEY);
         JSONArray retained = new JSONArray();
         String today = today();
+        JSONObject previous = null;
         for (int i = 0; i < entries.length(); i++) {
             JSONObject entry = entries.optJSONObject(i);
-            if (entry != null && !(habitId.equals(entry.optString("habitId"))
-                    && today.equals(entry.optString("date")))) retained.put(entry);
+            if (entry == null) continue;
+            if (habit.id.equals(entry.optString("habitId")) && today.equals(entry.optString("date"))) {
+                previous = entry;
+            } else {
+                retained.put(entry);
+            }
         }
-        JSONObject entry = new JSONObject();
         try {
-            entry.put("habitId", habitId);
+            JSONObject entry = previous == null ? new JSONObject() : new JSONObject(previous.toString());
+            entry.put("habitId", habit.id);
             entry.put("date", today);
             entry.put("completed", completed);
             entry.put("completedAt", completed
                     ? new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).format(new Date())
                     : JSONObject.NULL);
-            entry.put("currentValue", 1);
+            entry.put("currentValue", value);
             entry.put("updatedAt", System.currentTimeMillis());
             retained.put(entry);
             writeArray(context, ENTRIES_KEY, retained);

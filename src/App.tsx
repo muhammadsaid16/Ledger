@@ -100,6 +100,7 @@ export const App: React.FC = () => {
           habitId: entry.habitId,
           date: entry.date,
           completed: entry.completed,
+          currentValue: entry.currentValue,
           updatedAt: entry.updatedAt,
         })),
     });

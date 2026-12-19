@@ -13,6 +13,7 @@ export interface WidgetHabitSnapshot {
     habitId: string;
     date: string;
     completed: boolean;
+    currentValue?: number;
     updatedAt?: number;
   }>;
 }

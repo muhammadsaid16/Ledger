@@ -8,18 +8,34 @@ import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Bundle;
+import android.content.res.Configuration;
+import android.view.View;
 import android.widget.RemoteViews;
 
+import java.text.SimpleDateFormat;
+import java.util.Date;
 import java.util.List;
+import java.util.Locale;
 
 public class TodayHabitsWidgetProvider extends AppWidgetProvider {
     static final String ACTION_TOGGLE = "app.ledger.twa.action.TOGGLE_TODAY_HABIT";
     static final String EXTRA_HABIT_ID = "habit_id";
     static final String EXTRA_DATE = "habit_date";
+    static final String EXTRA_OPERATION = "habit_operation";
+    static final String OP_TOGGLE = "toggle";
+    static final String OP_INCREASE = "increase";
+    static final String OP_DECREASE = "decrease";
 
     @Override
     public void onUpdate(Context context, AppWidgetManager manager, int[] widgetIds) {
         for (int widgetId : widgetIds) updateWidget(context, manager, widgetId);
+    }
+
+    @Override
+    public void onAppWidgetOptionsChanged(Context context, AppWidgetManager manager,
+            int widgetId, Bundle newOptions) {
+        updateWidget(context, manager, widgetId);
     }
 
     @Override
@@ -28,7 +44,8 @@ public class TodayHabitsWidgetProvider extends AppWidgetProvider {
         String action = intent.getAction();
         if (Intent.ACTION_DATE_CHANGED.equals(action)
                 || Intent.ACTION_TIME_CHANGED.equals(action)
-                || Intent.ACTION_TIMEZONE_CHANGED.equals(action)) {
+                || Intent.ACTION_TIMEZONE_CHANGED.equals(action)
+                || Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)) {
             refreshAll(context);
         }
     }
@@ -45,20 +62,41 @@ public class TodayHabitsWidgetProvider extends AppWidgetProvider {
         for (TodayHabitsWidgetStore.HabitRow habit : habits) if (habit.completed) complete++;
 
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_today_habits);
-        views.setTextViewText(R.id.widget_progress, context.getString(
-                R.string.widget_progress_format, complete, habits.size()));
+        int percentage = habits.isEmpty() ? 0 : Math.round(100f * complete / habits.size());
+        String count = context.getString(R.string.widget_progress_format, complete, habits.size());
+        views.setTextViewText(R.id.widget_progress, count);
+        views.setTextViewText(R.id.widget_compact_progress, count);
+        views.setTextViewText(R.id.widget_percentage,
+                context.getString(R.string.widget_percentage_format, percentage));
+        views.setProgressBar(R.id.widget_progress_bar, 100, percentage, false);
+        views.setContentDescription(R.id.widget_day_progress,
+                context.getString(R.string.widget_progress_description, complete, habits.size(), percentage));
+        views.setTextViewText(R.id.widget_date,
+                new SimpleDateFormat("EEEE, MMM d", Locale.US).format(new Date()));
+        Bundle options = manager.getAppWidgetOptions(widgetId);
+        boolean landscape = context.getResources().getConfiguration().orientation
+                == Configuration.ORIENTATION_LANDSCAPE;
+        int height = options.getInt(landscape ? AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT
+                : AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT);
+        boolean compact = height > 0 && height < 300;
+        views.setViewVisibility(R.id.widget_today_label, compact ? View.GONE : View.VISIBLE);
+        views.setViewVisibility(R.id.widget_date,
+                height > 0 && height < 240 ? View.GONE : View.VISIBLE);
+        views.setViewVisibility(R.id.widget_day_progress, compact ? View.GONE : View.VISIBLE);
+        views.setViewVisibility(R.id.widget_compact_progress, compact ? View.VISIBLE : View.GONE);
         views.setTextViewText(R.id.widget_empty, context.getString(
                 TodayHabitsWidgetStore.hasHabits(context)
                         ? R.string.widget_empty_today
                         : R.string.widget_empty_not_loaded));
 
         Intent serviceIntent = new Intent(context, TodayHabitsWidgetService.class);
-        serviceIntent.setData(Uri.parse("todayhabits://widget/" + widgetId));
+        serviceIntent.setData(Uri.parse("todayhabits://overview/" + widgetId));
         views.setRemoteAdapter(R.id.widget_habit_list, serviceIntent);
         views.setEmptyView(R.id.widget_habit_list, R.id.widget_empty);
 
         Intent toggleIntent = new Intent(context, TodayHabitsWidgetActionReceiver.class);
         toggleIntent.setAction(ACTION_TOGGLE);
+        toggleIntent.setData(Uri.parse("todayhabits://action/" + widgetId));
         PendingIntent toggleTemplate = PendingIntent.getBroadcast(
                 context,
                 widgetId,

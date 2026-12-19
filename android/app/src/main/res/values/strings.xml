@@ -17,10 +17,19 @@
 <resources>
   <string name="widget_name">Today habits</string>
   <string name="widget_description">See today’s habits and mark them done from your home screen.</string>
-  <string name="widget_progress_format">%1$d / %2$d done</string>
+  <string name="widget_progress_format">%1$d / %2$d</string>
+  <string name="widget_percentage_format">%1$d%% completed</string>
+  <string name="widget_progress_description">Day progress: %1$d of %2$d habits completed. %3$d percent.</string>
+  <string name="widget_day_progress_label">DAY PROGRESS</string>
+  <string name="widget_scheduled_label">Scheduled Habits</string>
+  <string name="widget_complete_habit">%1$s. Not completed. Tap to complete today.</string>
+  <string name="widget_undo_habit">%1$s. Completed. Tap to undo.</string>
+  <string name="widget_decrease_habit">Decrease %1$s by one</string>
+  <string name="widget_increase_habit">Increase %1$s by one</string>
+  <string name="widget_numeric_format">%1$d/%2$d %3$s</string>
   <string name="widget_empty_today">No habits scheduled today.</string>
   <string name="widget_empty_not_loaded">Open Ledger Android to sync your habits.</string>
-  <string name="widget_today_label">TODAY’S HABITS</string>
+  <string name="widget_today_label">TODAY ON THE RECORD</string>
   <string name="widget_open_app_label">Manage habits</string>
   <string name="native_app_title">Ledger habits</string>
   <string name="native_sync_not_yet">Not synced yet. Open full Ledger to sync.</string>
