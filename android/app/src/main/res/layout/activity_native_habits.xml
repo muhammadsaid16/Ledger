@@ -37,10 +37,19 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
-            android:text="Saved on this phone. Your home-screen widget works offline."
+            android:text="Habits sync from Ledger when you open it. Your widget works offline."
             android:textColor="@color/native_secondary"
             android:textSize="15sp"
             android:lineSpacingExtra="3dp" />
+
+        <TextView
+            android:id="@+id/native_sync_status"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="Not synced yet. Open full Ledger to sync."
+            android:textColor="@color/widget_accent"
+            android:textSize="12sp" />
 
         <TextView
             android:id="@+id/native_progress"
@@ -95,7 +104,7 @@
             android:layout_height="50dp"
             android:layout_marginTop="12dp"
             android:backgroundTint="@color/native_import_background"
-            android:text="Import Ledger JSON backup"
+            android:text="Import backup (optional)"
             android:textAllCaps="false"
             android:textColor="@color/widget_accent"
             android:textSize="14sp" />
@@ -106,7 +115,7 @@
             android:layout_marginTop="4dp"
             android:paddingStart="4dp"
             android:paddingEnd="4dp"
-            android:text="Export JSON Backup from Ledger, then choose that file here."
+            android:text="Habits sync automatically when you open full Ledger."
             android:textColor="@color/native_secondary"
             android:textSize="12sp" />
 
@@ -139,7 +148,7 @@
             android:layout_marginTop="14dp"
             android:gravity="center"
             android:padding="18dp"
-            android:text="Add a habit above, or import your Ledger JSON backup."
+            android:text="Open Ledger to sync your habits, or add one above."
             android:textColor="@color/native_secondary"
             android:textSize="14sp" />
 

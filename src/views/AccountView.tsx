@@ -357,14 +357,14 @@ export const AccountView: React.FC<AccountViewProps> = ({
                 <div>
                   <div className="text-xs font-bold text-ob-text">Android App (APK & Web App)</div>
                   <div className="text-[11px] text-ob-dim mt-0.5 leading-relaxed">
-                    The APK includes a native Android habit screen and offline home-screen widget. Import your Ledger JSON backup to bring your habits over.
+                    The APK includes a native Android habit screen and offline home-screen widget. Open full Ledger from Android to sync your habits automatically.
                   </div>
                 </div>
               </div>
 
               <div className="flex items-center gap-2 pt-1">
                 <a
-                  href="/downloads/ledger.apk?v=1.3.0"
+                  href="/downloads/ledger.apk?v=1.3.1"
                   download="ledger.apk"
                   className="flex-1 py-2.5 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-sm active:scale-[0.98] text-center"
                 >

@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -22,6 +23,7 @@ final class TodayHabitsWidgetStore {
     private static final String PREFS = "today_habits_widget";
     private static final String HABITS_KEY = "android_habits_v2";
     private static final String ENTRIES_KEY = "android_entries_v2";
+    private static final String LAST_SYNC_KEY = "ledger_last_sync_at";
     private static final String LEGACY_SNAPSHOT_KEY = "snapshot";
     private static final String LEGACY_ACTIONS_KEY = "pending_actions";
 
@@ -43,6 +45,10 @@ final class TodayHabitsWidgetStore {
 
     static synchronized boolean hasHabits(Context context) {
         return getAllHabits(context).size() > 0;
+    }
+
+    static synchronized long getLastSyncAt(Context context) {
+        return preferences(context).getLong(LAST_SYNC_KEY, 0L);
     }
 
     static synchronized List<HabitRow> getAllHabits(Context context) {
@@ -110,6 +116,7 @@ final class TodayHabitsWidgetStore {
             habit.put("id", UUID.randomUUID().toString());
             habit.put("title", cleaned);
             habit.put("scheduleDays", days);
+            habit.put("source", "android");
             habit.put("createdAt", new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US)
                     .format(new Date()));
             habits.put(habit);
@@ -158,6 +165,7 @@ final class TodayHabitsWidgetStore {
             String title = original.optString("title", "").trim();
             if (id.isEmpty() || title.isEmpty() || ids.contains(id)) continue;
             JSONObject habit = new JSONObject(original.toString());
+            habit.put("source", "ledger");
             JSONArray days = habit.optJSONArray("scheduleDays");
             if (days == null) {
                 days = new JSONArray();
@@ -182,6 +190,85 @@ final class TodayHabitsWidgetStore {
         writeArray(context, HABITS_KEY, habits);
         writeArray(context, ENTRIES_KEY, entries);
         return habits.length();
+    }
+
+    /** Merges the current Ledger page snapshot into Android-owned widget storage. */
+    static synchronized int mergeLedgerSnapshot(Context context, JSONObject snapshot)
+            throws JSONException {
+        JSONArray sourceHabits = snapshot.optJSONArray("habits");
+        if (sourceHabits == null) throw new JSONException("Snapshot does not contain habits.");
+        ensureMigrated(context);
+
+        Map<String, JSONObject> merged = new LinkedHashMap<>();
+        JSONArray storedHabits = readArray(context, HABITS_KEY);
+        for (int i = 0; i < storedHabits.length(); i++) {
+            JSONObject habit = storedHabits.optJSONObject(i);
+            if (habit == null) continue;
+            String id = habit.optString("id", "").trim();
+            if (id.isEmpty() || "ledger".equals(habit.optString("source"))) continue;
+            merged.put(id, habit);
+        }
+
+        java.util.HashSet<String> ledgerIds = new java.util.HashSet<>();
+        JSONArray syncedHabits = new JSONArray();
+        for (int i = 0; i < sourceHabits.length(); i++) {
+            JSONObject original = sourceHabits.optJSONObject(i);
+            if (original == null) continue;
+            String id = original.optString("id", "").trim();
+            String title = original.optString("title", "").trim();
+            if (id.isEmpty() || title.isEmpty()) continue;
+
+            JSONObject habit = new JSONObject(original.toString());
+            JSONArray days = habit.optJSONArray("scheduleDays");
+            if (days == null) {
+                days = new JSONArray();
+                for (int day = 1; day <= 7; day++) days.put(day);
+                habit.put("scheduleDays", days);
+            }
+            habit.put("source", "ledger");
+            merged.put(id, habit);
+            ledgerIds.add(id);
+            syncedHabits.put(habit);
+        }
+
+        JSONArray resultHabits = new JSONArray();
+        for (JSONObject habit : merged.values()) resultHabits.put(habit);
+        writeArray(context, HABITS_KEY, resultHabits);
+
+        String snapshotDate = snapshot.optString("date", today());
+        long lastSyncAt = getLastSyncAt(context);
+        JSONArray storedEntries = readArray(context, ENTRIES_KEY);
+        Map<String, JSONObject> incomingEntries = new HashMap<>();
+        JSONArray sourceEntries = snapshot.optJSONArray("entries");
+        if (sourceEntries != null) {
+            for (int i = 0; i < sourceEntries.length(); i++) {
+                JSONObject entry = sourceEntries.optJSONObject(i);
+                if (entry == null || !ledgerIds.contains(entry.optString("habitId"))) continue;
+                if (!snapshotDate.equals(entry.optString("date"))) continue;
+                incomingEntries.put(entry.optString("habitId"), entry);
+            }
+        }
+
+        JSONArray resultEntries = new JSONArray();
+        for (int i = 0; i < storedEntries.length(); i++) {
+            JSONObject entry = storedEntries.optJSONObject(i);
+            if (entry == null) continue;
+            if (snapshotDate.equals(entry.optString("date"))
+                    && ledgerIds.contains(entry.optString("habitId"))) {
+                JSONObject incoming = incomingEntries.get(entry.optString("habitId"));
+                long localUpdatedAt = entry.optLong("updatedAt", 0L);
+                long ledgerUpdatedAt = incoming == null ? 0L : incoming.optLong("updatedAt", 0L);
+                if (localUpdatedAt <= lastSyncAt || ledgerUpdatedAt > localUpdatedAt) continue;
+            }
+            resultEntries.put(entry);
+        }
+
+        for (JSONObject entry : incomingEntries.values()) {
+            resultEntries.put(new JSONObject(entry.toString()));
+        }
+        writeArray(context, ENTRIES_KEY, resultEntries);
+        preferences(context).edit().putLong(LAST_SYNC_KEY, System.currentTimeMillis()).commit();
+        return syncedHabits.length();
     }
 
     private static Map<String, Boolean> getTodayCompletionMap(Context context) {

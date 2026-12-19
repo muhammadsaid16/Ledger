@@ -40,6 +40,7 @@ import {
 } from './money/storage';
 import { MoneyAccount, MoneyBudget, MoneyTransaction } from './money/types';
 import { CoachSettings, isCoachSettings, saveCoachSettings } from './coach/settings';
+import { publishWidgetSnapshot, setWidgetAppReady } from './widgetBridge';
 
 export const App: React.FC = () => {
   const [currentTab, setCurrentTab] = useState<NavTab>('dashboard');
@@ -57,6 +58,7 @@ export const App: React.FC = () => {
   const [isThemeModalOpen, setIsThemeModalOpen] = useState(false);
   const [isShortcutsModalOpen, setIsShortcutsModalOpen] = useState(false);
   const [selectedHabitIndex, setSelectedHabitIndex] = useState(0);
+  const [widgetDataReady, setWidgetDataReady] = useState(false);
 
   const { habits, entries } = data;
   const currentTheme = THEMES.find((t) => t.id === currentThemeId) || THEMES[0];
@@ -71,10 +73,36 @@ export const App: React.FC = () => {
         setData(dexieData);
       }
       syncManager.confirmAppState(dexieData.habits, dexieData.entries);
+      setWidgetDataReady(true);
+      setWidgetAppReady();
     });
 
     loadMoney().then((moneyData) => setMoney(moneyData));
   }, []);
+
+  // Keep the Android-owned widget in sync whenever the Ledger page is opened.
+  useEffect(() => {
+    if (!widgetDataReady) return;
+    publishWidgetSnapshot({
+      date: todayStr,
+      habits: data.habits.map((habit) => ({
+        id: habit.id,
+        title: habit.title,
+        scheduleDays: habit.scheduleDays,
+        archived: habit.archived,
+        targetValue: habit.targetValue,
+        unit: habit.unit,
+      })),
+      entries: data.entries
+        .filter((entry) => entry.date === todayStr)
+        .map((entry) => ({
+          habitId: entry.habitId,
+          date: entry.date,
+          completed: entry.completed,
+          updatedAt: entry.updatedAt,
+        })),
+    });
+  }, [data, todayStr, widgetDataReady]);
 
   // Device sync: pull records that arrived from the paired device
   useEffect(() => {

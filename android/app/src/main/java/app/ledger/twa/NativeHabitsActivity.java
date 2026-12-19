@@ -2,9 +2,11 @@ package app.ledger.twa;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.ActivityNotFoundException;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
+import android.text.format.DateFormat;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
@@ -33,6 +35,7 @@ public class NativeHabitsActivity extends Activity {
     private LinearLayout habitList;
     private TextView emptyState;
     private TextView progress;
+    private TextView syncStatus;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -45,6 +48,7 @@ public class NativeHabitsActivity extends Activity {
         habitList = findViewById(R.id.native_habit_list);
         emptyState = findViewById(R.id.native_empty);
         progress = findViewById(R.id.native_progress);
+        syncStatus = findViewById(R.id.native_sync_status);
 
         Button addButton = findViewById(R.id.native_add_button);
         addButton.setOnClickListener(view -> addHabit());
@@ -57,8 +61,7 @@ public class NativeHabitsActivity extends Activity {
         });
 
         findViewById(R.id.native_import_button).setOnClickListener(view -> openBackupPicker());
-        findViewById(R.id.native_open_ledger).setOnClickListener(view ->
-                startActivity(new Intent(this, LauncherActivity.class)));
+        findViewById(R.id.native_open_ledger).setOnClickListener(view -> openFullLedger());
         renderHabits();
     }
 
@@ -85,6 +88,11 @@ public class NativeHabitsActivity extends Activity {
         if (habitList == null) return;
         habitList.removeAllViews();
         List<TodayHabitsWidgetStore.HabitRow> habits = TodayHabitsWidgetStore.getAllHabits(this);
+        long lastSyncAt = TodayHabitsWidgetStore.getLastSyncAt(this);
+        syncStatus.setText(lastSyncAt == 0
+                ? getString(R.string.native_sync_not_yet)
+                : getString(R.string.native_sync_at, DateFormat.getTimeFormat(this)
+                        .format(new java.util.Date(lastSyncAt))));
         int due = 0;
         int complete = 0;
         for (TodayHabitsWidgetStore.HabitRow habit : habits) {
@@ -145,6 +153,17 @@ public class NativeHabitsActivity extends Activity {
         picker.setType("application/json");
         picker.putExtra(Intent.EXTRA_TITLE, getString(R.string.native_import_picker_title));
         startActivityForResult(picker, REQUEST_IMPORT_BACKUP);
+    }
+
+    private void openFullLedger() {
+        Intent launchIntent = new Intent(
+                Intent.ACTION_VIEW, Uri.parse(getString(R.string.launchUrl)));
+        launchIntent.setClass(this, LauncherActivity.class);
+        try {
+            startActivity(launchIntent);
+        } catch (ActivityNotFoundException error) {
+            Toast.makeText(this, R.string.native_open_ledger_error, Toast.LENGTH_LONG).show();
+        }
     }
 
     @Override

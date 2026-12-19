@@ -19,12 +19,15 @@
   <string name="widget_description">See today’s habits and mark them done from your home screen.</string>
   <string name="widget_progress_format">%1$d / %2$d done</string>
   <string name="widget_empty_today">No habits scheduled today.</string>
-  <string name="widget_empty_not_loaded">Add habits in Ledger Android, or import a backup.</string>
+  <string name="widget_empty_not_loaded">Open Ledger Android to sync your habits.</string>
   <string name="widget_today_label">TODAY’S HABITS</string>
   <string name="widget_open_app_label">Manage habits</string>
   <string name="native_app_title">Ledger habits</string>
   <string name="native_progress_format">%1$d / %2$d done today</string>
+  <string name="native_sync_not_yet">Not synced yet. Open full Ledger to sync.</string>
+  <string name="native_sync_at">Last synced from Ledger at %1$s</string>
   <string name="native_add_error">Enter a habit name first.</string>
+  <string name="native_open_ledger_error">Could not open Ledger. Try opening it from the app icon.</string>
   <string name="native_due_today">Due today</string>
   <string name="native_not_scheduled_today">Not scheduled today</string>
   <string name="native_toggle_description">Mark %1$s done today</string>
