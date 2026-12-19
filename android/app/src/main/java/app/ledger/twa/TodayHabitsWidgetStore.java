@@ -17,81 +17,64 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
-/** Persistent state shared by the launcher widget and the TWA message bridge. */
+/** Android-owned habit and completion data used directly by the home-screen widget. */
 final class TodayHabitsWidgetStore {
     private static final String PREFS = "today_habits_widget";
-    private static final String SNAPSHOT_KEY = "snapshot";
-    private static final String ACTIONS_KEY = "pending_actions";
+    private static final String HABITS_KEY = "android_habits_v2";
+    private static final String ENTRIES_KEY = "android_entries_v2";
+    private static final String LEGACY_SNAPSHOT_KEY = "snapshot";
+    private static final String LEGACY_ACTIONS_KEY = "pending_actions";
 
     static final class HabitRow {
         final String id;
         final String title;
         final boolean completed;
+        final boolean scheduledToday;
 
-        HabitRow(String id, String title, boolean completed) {
+        HabitRow(String id, String title, boolean completed, boolean scheduledToday) {
             this.id = id;
             this.title = title;
             this.completed = completed;
+            this.scheduledToday = scheduledToday;
         }
     }
 
     private TodayHabitsWidgetStore() {}
 
-    static boolean hasSnapshot(Context context) {
-        return preferences(context).contains(SNAPSHOT_KEY);
+    static synchronized boolean hasHabits(Context context) {
+        return getAllHabits(context).size() > 0;
     }
 
-    static JSONObject getSnapshot(Context context) {
-        String raw = preferences(context).getString(SNAPSHOT_KEY, "{}");
-        try {
-            return new JSONObject(raw);
-        } catch (JSONException ignored) {
-            return new JSONObject();
-        }
-    }
-
-    static void saveSnapshot(Context context, JSONObject snapshot) {
-        preferences(context).edit().putString(SNAPSHOT_KEY, snapshot.toString()).commit();
-    }
-
-    static List<HabitRow> getTodayHabits(Context context) {
-        JSONObject snapshot = getSnapshot(context);
-        JSONArray habits = snapshot.optJSONArray("habits");
-        JSONArray entries = snapshot.optString("date").equals(today())
-                ? snapshot.optJSONArray("entries") : null;
-        Map<String, Boolean> completed = new HashMap<>();
-        if (entries != null) {
-            for (int i = 0; i < entries.length(); i++) {
-                JSONObject entry = entries.optJSONObject(i);
-                if (entry != null) completed.put(entry.optString("habitId"), entry.optBoolean("completed"));
-            }
-        }
-
-        JSONArray pending = getPendingActions(context);
-        if (pending != null) {
-            String today = today();
-            for (int i = 0; i < pending.length(); i++) {
-                JSONObject action = pending.optJSONObject(i);
-                if (action != null && today.equals(action.optString("date"))) {
-                    completed.put(action.optString("habitId"), action.optBoolean("completed"));
-                }
-            }
-        }
-
+    static synchronized List<HabitRow> getAllHabits(Context context) {
+        ensureMigrated(context);
+        JSONArray habits = readArray(context, HABITS_KEY);
+        Map<String, Boolean> completed = getTodayCompletionMap(context);
+        int day = dayOfWeek();
         List<HabitRow> rows = new ArrayList<>();
-        if (habits == null) return rows;
-        int currentDay = dayOfWeek();
         for (int i = 0; i < habits.length(); i++) {
             JSONObject habit = habits.optJSONObject(i);
-            if (habit == null || !isScheduled(habit.optJSONArray("scheduleDays"), currentDay)) continue;
-            String id = habit.optString("id");
-            rows.add(new HabitRow(id, habit.optString("title", "Habit"), Boolean.TRUE.equals(completed.get(id))));
+            if (habit == null || habit.optBoolean("archived", false)) continue;
+            String id = habit.optString("id", "");
+            if (id.isEmpty()) continue;
+            rows.add(new HabitRow(
+                    id,
+                    habit.optString("title", "Habit"),
+                    Boolean.TRUE.equals(completed.get(id)),
+                    isScheduled(habit.optJSONArray("scheduleDays"), day)));
         }
         return rows;
     }
 
-    static boolean toggle(Context context, String habitId, String date) {
-        if (!today().equals(date)) return false;
+    static synchronized List<HabitRow> getTodayHabits(Context context) {
+        List<HabitRow> result = new ArrayList<>();
+        for (HabitRow row : getAllHabits(context)) {
+            if (row.scheduledToday) result.add(row);
+        }
+        return result;
+    }
+
+    static synchronized boolean toggle(Context context, String habitId, String date) {
+        if (habitId == null || !today().equals(date)) return false;
         HabitRow selected = null;
         for (HabitRow row : getTodayHabits(context)) {
             if (row.id.equals(habitId)) {
@@ -100,45 +83,208 @@ final class TodayHabitsWidgetStore {
             }
         }
         if (selected == null) return false;
+        writeCompletion(context, habitId, !selected.completed);
+        return true;
+    }
 
-        JSONArray actions = getPendingActions(context);
-        if (actions == null) actions = new JSONArray();
-        JSONObject action = new JSONObject();
+    static synchronized boolean setCompleted(Context context, String habitId, boolean completed) {
+        if (habitId == null) return false;
+        for (HabitRow row : getTodayHabits(context)) {
+            if (row.id.equals(habitId)) {
+                if (row.completed != completed) writeCompletion(context, habitId, completed);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    static synchronized boolean addHabit(Context context, String title) {
+        String cleaned = title == null ? "" : title.trim();
+        if (cleaned.isEmpty()) return false;
+        ensureMigrated(context);
+        JSONArray habits = readArray(context, HABITS_KEY);
+        JSONObject habit = new JSONObject();
+        JSONArray days = new JSONArray();
         try {
-            action.put("actionId", UUID.randomUUID().toString());
-            action.put("habitId", habitId);
-            action.put("date", date);
-            action.put("completed", !selected.completed);
-            action.put("createdAt", System.currentTimeMillis());
-            actions.put(action);
-            preferences(context).edit().putString(ACTIONS_KEY, actions.toString()).commit();
+            for (int day = 1; day <= 7; day++) days.put(day);
+            habit.put("id", UUID.randomUUID().toString());
+            habit.put("title", cleaned);
+            habit.put("scheduleDays", days);
+            habit.put("createdAt", new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US)
+                    .format(new Date()));
+            habits.put(habit);
+            writeArray(context, HABITS_KEY, habits);
             return true;
-        } catch (JSONException ignored) {
+        } catch (JSONException error) {
             return false;
         }
     }
 
-    static JSONArray getPendingActions(Context context) {
-        String raw = preferences(context).getString(ACTIONS_KEY, "[]");
+    static synchronized boolean deleteHabit(Context context, String habitId) {
+        if (habitId == null) return false;
+        ensureMigrated(context);
+        JSONArray habits = readArray(context, HABITS_KEY);
+        JSONArray retained = new JSONArray();
+        boolean removed = false;
+        for (int i = 0; i < habits.length(); i++) {
+            JSONObject habit = habits.optJSONObject(i);
+            if (habit == null) continue;
+            if (habitId.equals(habit.optString("id"))) removed = true;
+            else retained.put(habit);
+        }
+        if (!removed) return false;
+        JSONArray entries = readArray(context, ENTRIES_KEY);
+        JSONArray retainedEntries = new JSONArray();
+        for (int i = 0; i < entries.length(); i++) {
+            JSONObject entry = entries.optJSONObject(i);
+            if (entry != null && !habitId.equals(entry.optString("habitId"))) retainedEntries.put(entry);
+        }
+        writeArray(context, HABITS_KEY, retained);
+        writeArray(context, ENTRIES_KEY, retainedEntries);
+        return true;
+    }
+
+    /** Replaces Android-local habits and history from Ledger's exported JSON backup. */
+    static synchronized int importBackup(Context context, JSONObject backup) throws JSONException {
+        JSONArray sourceHabits = backup.optJSONArray("habits");
+        if (sourceHabits == null) throw new JSONException("Backup does not contain habits.");
+
+        JSONArray habits = new JSONArray();
+        java.util.HashSet<String> ids = new java.util.HashSet<>();
+        for (int i = 0; i < sourceHabits.length(); i++) {
+            JSONObject original = sourceHabits.optJSONObject(i);
+            if (original == null || original.optBoolean("archived", false)) continue;
+            String id = original.optString("id", "").trim();
+            String title = original.optString("title", "").trim();
+            if (id.isEmpty() || title.isEmpty() || ids.contains(id)) continue;
+            JSONObject habit = new JSONObject(original.toString());
+            JSONArray days = habit.optJSONArray("scheduleDays");
+            if (days == null) {
+                days = new JSONArray();
+                for (int day = 1; day <= 7; day++) days.put(day);
+                habit.put("scheduleDays", days);
+            }
+            habits.put(habit);
+            ids.add(id);
+        }
+
+        JSONArray entries = new JSONArray();
+        JSONArray sourceEntries = backup.optJSONArray("entries");
+        if (sourceEntries != null) {
+            for (int i = 0; i < sourceEntries.length(); i++) {
+                JSONObject original = sourceEntries.optJSONObject(i);
+                if (original == null || !ids.contains(original.optString("habitId"))) continue;
+                if (original.optString("date", "").isEmpty()) continue;
+                entries.put(new JSONObject(original.toString()));
+            }
+        }
+
+        writeArray(context, HABITS_KEY, habits);
+        writeArray(context, ENTRIES_KEY, entries);
+        return habits.length();
+    }
+
+    private static Map<String, Boolean> getTodayCompletionMap(Context context) {
+        JSONArray entries = readArray(context, ENTRIES_KEY);
+        Map<String, Boolean> completed = new HashMap<>();
+        String today = today();
+        for (int i = 0; i < entries.length(); i++) {
+            JSONObject entry = entries.optJSONObject(i);
+            if (entry != null && today.equals(entry.optString("date"))) {
+                completed.put(entry.optString("habitId"), entry.optBoolean("completed"));
+            }
+        }
+        return completed;
+    }
+
+    private static void writeCompletion(Context context, String habitId, boolean completed) {
+        JSONArray entries = readArray(context, ENTRIES_KEY);
+        JSONArray retained = new JSONArray();
+        String today = today();
+        for (int i = 0; i < entries.length(); i++) {
+            JSONObject entry = entries.optJSONObject(i);
+            if (entry != null && !(habitId.equals(entry.optString("habitId"))
+                    && today.equals(entry.optString("date")))) retained.put(entry);
+        }
+        JSONObject entry = new JSONObject();
         try {
-            return new JSONArray(raw);
+            entry.put("habitId", habitId);
+            entry.put("date", today);
+            entry.put("completed", completed);
+            entry.put("completedAt", completed
+                    ? new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).format(new Date())
+                    : JSONObject.NULL);
+            entry.put("currentValue", 1);
+            entry.put("updatedAt", System.currentTimeMillis());
+            retained.put(entry);
+            writeArray(context, ENTRIES_KEY, retained);
+        } catch (JSONException ignored) {
+        }
+    }
+
+    private static void ensureMigrated(Context context) {
+        SharedPreferences prefs = preferences(context);
+        if (prefs.contains(HABITS_KEY)) return;
+        JSONArray habits = new JSONArray();
+        JSONArray entries = new JSONArray();
+        String raw = prefs.getString(LEGACY_SNAPSHOT_KEY, "{}");
+        try {
+            JSONObject snapshot = new JSONObject(raw);
+            JSONArray oldHabits = snapshot.optJSONArray("habits");
+            if (oldHabits != null) habits = oldHabits;
+            JSONArray oldEntries = snapshot.optJSONArray("entries");
+            if (oldEntries != null && snapshot.has("date")) {
+                String oldDate = snapshot.optString("date");
+                for (int i = 0; i < oldEntries.length(); i++) {
+                    JSONObject oldEntry = oldEntries.optJSONObject(i);
+                    if (oldEntry == null) continue;
+                    JSONObject entry = new JSONObject();
+                    entry.put("habitId", oldEntry.optString("habitId"));
+                    entry.put("date", oldDate);
+                    entry.put("completed", oldEntry.optBoolean("completed"));
+                    entries.put(entry);
+                }
+            }
+            entries = applyLegacyActions(prefs.getString(LEGACY_ACTIONS_KEY, "[]"), entries);
+        } catch (JSONException ignored) {
+        }
+        writeArray(context, HABITS_KEY, habits);
+        writeArray(context, ENTRIES_KEY, entries);
+    }
+
+    private static JSONArray applyLegacyActions(String raw, JSONArray entries) throws JSONException {
+        JSONArray actions = new JSONArray(raw);
+        for (int i = 0; i < actions.length(); i++) {
+            JSONObject action = actions.optJSONObject(i);
+            if (action == null || !today().equals(action.optString("date"))) continue;
+            String habitId = action.optString("habitId");
+            JSONArray retained = new JSONArray();
+            for (int j = 0; j < entries.length(); j++) {
+                JSONObject entry = entries.optJSONObject(j);
+                if (entry != null && !(habitId.equals(entry.optString("habitId"))
+                        && today().equals(entry.optString("date")))) retained.put(entry);
+            }
+            JSONObject entry = new JSONObject();
+            entry.put("habitId", habitId);
+            entry.put("date", today());
+            entry.put("completed", action.optBoolean("completed"));
+            retained.put(entry);
+            entries = retained;
+        }
+        return entries;
+    }
+
+    private static JSONArray readArray(Context context, String key) {
+        ensureMigrated(context);
+        try {
+            return new JSONArray(preferences(context).getString(key, "[]"));
         } catch (JSONException ignored) {
             return new JSONArray();
         }
     }
 
-    static void acknowledgeActions(Context context, JSONArray actionIds) {
-        if (actionIds == null || actionIds.length() == 0) return;
-        java.util.HashSet<String> acknowledged = new java.util.HashSet<>();
-        for (int i = 0; i < actionIds.length(); i++) acknowledged.add(actionIds.optString(i));
-
-        JSONArray current = getPendingActions(context);
-        JSONArray remaining = new JSONArray();
-        for (int i = 0; i < current.length(); i++) {
-            JSONObject action = current.optJSONObject(i);
-            if (action != null && !acknowledged.contains(action.optString("actionId"))) remaining.put(action);
-        }
-        preferences(context).edit().putString(ACTIONS_KEY, remaining.toString()).commit();
+    private static void writeArray(Context context, String key, JSONArray value) {
+        preferences(context).edit().putString(key, value.toString()).commit();
     }
 
     private static SharedPreferences preferences(Context context) {

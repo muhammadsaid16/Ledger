@@ -160,6 +160,12 @@
             
         </activity>
 
+        <activity
+            android:name=".NativeHabitsActivity"
+            android:exported="false"
+            android:label="@string/native_app_title"
+            android:theme="@style/NativeHabitsTheme" />
+
         <activity android:name="com.google.androidbrowserhelper.trusted.FocusActivity" />
 
         <activity android:name="com.google.androidbrowserhelper.trusted.WebViewFallbackActivity"
@@ -191,10 +197,6 @@
                 <category android:name="android.intent.category.DEFAULT"/>
             </intent-filter>
         </service>
-
-        <service
-            android:name="androidx.browser.customtabs.PostMessageService"
-            android:exported="true" />
 
         <service
             android:name=".TodayHabitsWidgetService"

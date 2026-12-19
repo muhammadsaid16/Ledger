@@ -19,9 +19,22 @@
   <string name="widget_description">See today’s habits and mark them done from your home screen.</string>
   <string name="widget_progress_format">%1$d / %2$d done</string>
   <string name="widget_empty_today">No habits scheduled today.</string>
-  <string name="widget_empty_not_loaded">Open Ledger once to load your habits.</string>
+  <string name="widget_empty_not_loaded">Add habits in Ledger Android, or import a backup.</string>
   <string name="widget_today_label">TODAY’S HABITS</string>
-  <string name="widget_open_app_label">Open Ledger</string>
+  <string name="widget_open_app_label">Manage habits</string>
+  <string name="native_app_title">Ledger habits</string>
+  <string name="native_progress_format">%1$d / %2$d done today</string>
+  <string name="native_add_error">Enter a habit name first.</string>
+  <string name="native_due_today">Due today</string>
+  <string name="native_not_scheduled_today">Not scheduled today</string>
+  <string name="native_toggle_description">Mark %1$s done today</string>
+  <string name="native_delete_description">Delete %1$s</string>
+  <string name="native_import_picker_title">Choose a Ledger JSON backup</string>
+  <string name="native_import_error">Could not import this backup. Choose a Ledger JSON backup.</string>
+  <plurals name="native_import_success">
+    <item quantity="one">Imported %1$d habit.</item>
+    <item quantity="other">Imported %1$d habits.</item>
+  </plurals>
   
 
   <!--

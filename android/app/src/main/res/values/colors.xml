@@ -21,4 +21,7 @@
     <color name="widget_accent">#357A68</color>
     <color name="widget_border">#E8ECE9</color>
     <color name="widget_check_border">#C9D2CD</color>
+    <color name="native_secondary">#65716C</color>
+    <color name="native_input_background">#F7F9F7</color>
+    <color name="native_import_background">#EAF2EE</color>
 </resources>

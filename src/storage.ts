@@ -1,7 +1,6 @@
 import { Habit, HabitEntry, CellState, ConsistencyStats } from './types';
 import { db, requestPersistentStorage } from './db';
 import { syncManager } from './sync/syncManager';
-import type { WidgetHabitAction } from './widgetBridge';
 
 /**
  * The day of the week analysis only names a day when the record can carry it:
@@ -245,71 +244,6 @@ export function saveEntries(entries: HabitEntry[]) {
 
   // Device sync: stamp the changed entries and push them to the paired device.
   void syncManager.recordLocal('entries', entries);
-}
-
-/**
- * Applies idempotent completion states recorded from the Android home-screen widget.
- * The widget keeps actions queued until this write succeeds and the app acknowledges them.
- */
-export async function applyWidgetActions(actions: WidgetHabitAction[]): Promise<{
-  habits: Habit[];
-  entries: HabitEntry[];
-}> {
-  const habits = await db.habits.toArray();
-  const currentEntries = await db.entries.toArray();
-  const habitById = new Map(habits.map((habit) => [habit.id, habit]));
-  const entryByKey = new Map(
-    currentEntries.map((entry) => [`${entry.habitId}|${entry.date}`, entry]),
-  );
-  const touched = new Set<string>();
-  const today = getTodayString();
-
-  for (const action of [...actions].sort((a, b) => a.createdAt - b.createdAt)) {
-    if (!action || typeof action.habitId !== 'string' || action.date !== today) continue;
-    const habit = habitById.get(action.habitId);
-    if (!habit || habit.archived || !habit.scheduleDays.includes(getDayOfWeek(today))) continue;
-
-    const key = `${action.habitId}|${today}`;
-    const existing = entryByKey.get(key);
-    if (existing?.updatedAt && existing.updatedAt > action.createdAt) continue;
-
-    touched.add(key);
-    if (!action.completed) {
-      entryByKey.delete(key);
-      continue;
-    }
-
-    const completedAt = new Date(action.createdAt).toISOString();
-    entryByKey.set(key, {
-      ...existing,
-      habitId: action.habitId,
-      date: today,
-      completed: true,
-      completedAt: existing?.completed ? existing.completedAt : completedAt,
-      currentValue: habit.targetValue || 1,
-    });
-  }
-
-  const nextEntries = Array.from(entryByKey.values());
-  const changedEntries = nextEntries.filter((entry) => touched.has(`${entry.habitId}|${entry.date}`));
-  const removedKeys = currentEntries
-    .filter((entry) => touched.has(`${entry.habitId}|${entry.date}`) && !entryByKey.has(`${entry.habitId}|${entry.date}`))
-    .map((entry) => [entry.habitId, entry.date] as [string, string]);
-
-  if (touched.size > 0) {
-    await db.transaction('rw', db.entries, async () => {
-      if (changedEntries.length > 0) await db.entries.bulkPut(changedEntries);
-      if (removedKeys.length > 0) await db.entries.bulkDelete(removedKeys);
-    });
-    saveEntriesToLocalStorage(nextEntries);
-    await syncManager.recordLocal('entries', nextEntries);
-  }
-
-  const freshHabits = await db.habits.toArray();
-  const freshEntries = await db.entries.toArray();
-  saveHabitsToLocalStorage(freshHabits);
-  saveEntriesToLocalStorage(freshEntries);
-  return { habits: freshHabits, entries: freshEntries };
 }
 
 /**

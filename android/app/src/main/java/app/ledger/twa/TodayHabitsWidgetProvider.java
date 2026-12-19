@@ -48,7 +48,7 @@ public class TodayHabitsWidgetProvider extends AppWidgetProvider {
         views.setTextViewText(R.id.widget_progress, context.getString(
                 R.string.widget_progress_format, complete, habits.size()));
         views.setTextViewText(R.id.widget_empty, context.getString(
-                TodayHabitsWidgetStore.hasSnapshot(context)
+                TodayHabitsWidgetStore.hasHabits(context)
                         ? R.string.widget_empty_today
                         : R.string.widget_empty_not_loaded));
 
@@ -66,7 +66,7 @@ public class TodayHabitsWidgetProvider extends AppWidgetProvider {
                 PendingIntent.FLAG_UPDATE_CURRENT | mutableFlag());
         views.setPendingIntentTemplate(R.id.widget_habit_list, toggleTemplate);
 
-        Intent openIntent = new Intent(context, LauncherActivity.class);
+        Intent openIntent = new Intent(context, NativeHabitsActivity.class);
         PendingIntent openApp = PendingIntent.getActivity(
                 context,
                 widgetId,
