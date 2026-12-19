@@ -26,11 +26,16 @@ type NativeMessage =
 const ACTIONS_EVENT = 'routinix:widget-actions';
 let port: MessagePort | null = null;
 let appReady = false;
+let latestSnapshot: WidgetHabitSnapshot | null = null;
 let queuedActions: WidgetHabitAction[] = [];
 const actionsInFlight = new Set<string>();
 
 function post(message: Record<string, unknown>) {
   port?.postMessage(JSON.stringify(message));
+}
+
+function sendLatestSnapshot() {
+  if (latestSnapshot) post({ type: 'snapshot', snapshot: latestSnapshot });
 }
 
 function receive(data: unknown) {
@@ -74,11 +79,13 @@ window.addEventListener('message', (event: MessageEvent) => {
   port.onmessage = (portEvent) => receive(portEvent.data);
   port.start?.();
   if (appReady) post({ type: 'app_ready' });
+  sendLatestSnapshot();
 });
 
 export function setWidgetAppReady() {
   appReady = true;
   post({ type: 'app_ready' });
+  sendLatestSnapshot();
   dispatchQueuedActions();
 }
 
@@ -102,5 +109,6 @@ export function releaseWidgetActions(actionIds: string[]) {
 }
 
 export function publishWidgetSnapshot(snapshot: WidgetHabitSnapshot) {
+  latestSnapshot = snapshot;
   post({ type: 'snapshot', snapshot });
 }
