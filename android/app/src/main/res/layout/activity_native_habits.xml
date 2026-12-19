@@ -2,165 +2,129 @@
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#F6F8F6"
-    android:fillViewport="true"
-    android:clipToPadding="false">
+    android:background="@color/native_canvas"
+    android:clipToPadding="false"
+    android:fillViewport="true">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
         android:paddingStart="22dp"
-        android:paddingTop="24dp"
+        android:paddingTop="22dp"
         android:paddingEnd="22dp"
-        android:paddingBottom="28dp">
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="LEDGER  ·  ANDROID"
-            android:textColor="@color/widget_accent"
-            android:textSize="12sp"
-            android:textStyle="bold"
-            android:letterSpacing="0.08" />
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
-            android:text="Your habits"
-            android:textColor="@color/widget_ink"
-            android:textSize="28sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:text="Habits sync from Ledger when you open it. Your widget works offline."
-            android:textColor="@color/native_secondary"
-            android:textSize="15sp"
-            android:lineSpacingExtra="3dp" />
-
-        <TextView
-            android:id="@+id/native_sync_status"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:text="Not synced yet. Open full Ledger to sync."
-            android:textColor="@color/widget_accent"
-            android:textSize="12sp" />
-
-        <TextView
-            android:id="@+id/native_progress"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="22dp"
-            android:text="0 / 0 done today"
-            android:textColor="@color/widget_ink"
-            android:textSize="18sp"
-            android:textStyle="bold" />
+        android:paddingBottom="32dp">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:background="@drawable/native_card_background"
-            android:elevation="1dp"
             android:orientation="vertical"
-            android:padding="16dp">
+            android:paddingBottom="20dp">
 
-            <EditText
-                android:id="@+id/native_habit_input"
+            <TextView
                 android:layout_width="match_parent"
-                android:layout_height="52dp"
-                android:background="@drawable/native_input_background"
-                android:hint="Add a habit"
-                android:imeOptions="actionDone"
-                android:inputType="textCapSentences"
-                android:maxLines="1"
-                android:paddingStart="14dp"
-                android:paddingEnd="14dp"
-                android:textColor="@color/widget_ink"
-                android:textColorHint="@color/native_secondary"
-                android:textSize="15sp" />
+                android:layout_height="wrap_content"
+                android:text="Habit Management"
+                android:textColor="@color/native_ink"
+                android:textSize="24sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:lineSpacingExtra="2dp"
+                android:text="Configure binary checkmarks or numeric target habits. Historical records remain intact when schedules change."
+                android:textColor="@color/native_secondary"
+                android:textSize="12sp" />
 
             <Button
                 android:id="@+id/native_add_button"
-                android:layout_width="match_parent"
-                android:layout_height="52dp"
-                android:layout_marginTop="10dp"
-                android:backgroundTint="@color/widget_accent"
-                android:text="Add habit"
+                android:layout_width="wrap_content"
+                android:layout_height="48dp"
+                android:layout_marginTop="12dp"
+                android:background="@drawable/native_primary_button"
+                android:drawableStart="@drawable/native_add_icon"
+                android:drawablePadding="8dp"
+                android:minWidth="0dp"
+                android:paddingStart="14dp"
+                android:paddingEnd="14dp"
+                android:text="New Habit"
                 android:textAllCaps="false"
-                android:textColor="@color/widget_white"
-                android:textSize="15sp"
+                android:textColor="@color/native_on_accent"
+                android:textSize="13sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
-        <Button
-            android:id="@+id/native_import_button"
+        <View
             android:layout_width="match_parent"
-            android:layout_height="50dp"
-            android:layout_marginTop="12dp"
-            android:backgroundTint="@color/native_import_background"
-            android:text="Import backup (optional)"
-            android:textAllCaps="false"
-            android:textColor="@color/widget_accent"
-            android:textSize="14sp" />
+            android:layout_height="1dp"
+            android:background="@color/native_border" />
 
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:paddingStart="4dp"
-            android:paddingEnd="4dp"
-            android:text="Habits sync automatically when you open full Ledger."
-            android:textColor="@color/native_secondary"
-            android:textSize="12sp" />
-
-        <TextView
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="24dp"
-            android:text="ALL HABITS"
-            android:textColor="@color/native_secondary"
-            android:textSize="12sp"
-            android:textStyle="bold"
-            android:letterSpacing="0.08" />
+            android:background="@drawable/native_callout_background"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Change the schedule. Keep the history."
+                android:textColor="@color/native_ink"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:lineSpacingExtra="2dp"
+                android:text="When you toggle active days for any habit, past dates retain their original scheduled status. Your historical consistency score will never retroactively break."
+                android:textColor="@color/native_secondary"
+                android:textSize="12sp" />
+        </LinearLayout>
 
         <LinearLayout
             android:id="@+id/native_habit_list"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:background="@drawable/native_card_background"
-            android:orientation="vertical"
-            android:paddingStart="14dp"
-            android:paddingTop="4dp"
-            android:paddingEnd="8dp"
-            android:paddingBottom="4dp" />
+            android:layout_marginTop="24dp"
+            android:orientation="vertical" />
 
         <TextView
             android:id="@+id/native_empty"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/native_card_background"
             android:gravity="center"
-            android:padding="18dp"
-            android:text="Open Ledger to sync your habits, or add one above."
+            android:padding="24dp"
+            android:text="Add your first habit to get started."
             android:textColor="@color/native_secondary"
             android:textSize="14sp" />
+
+        <TextView
+            android:id="@+id/native_sync_status"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:gravity="center"
+            android:text="Not synced yet. Open full Ledger to sync."
+            android:textColor="@color/native_secondary"
+            android:textSize="12sp" />
 
         <Button
             android:id="@+id/native_open_ledger"
             android:layout_width="match_parent"
             android:layout_height="48dp"
-            android:layout_marginTop="24dp"
-            android:backgroundTint="@color/native_import_background"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/native_secondary_button"
             android:text="Open full Ledger"
             android:textAllCaps="false"
-            android:textColor="@color/widget_accent"
+            android:textColor="@color/native_accent"
             android:textSize="14sp" />
     </LinearLayout>
 </ScrollView>

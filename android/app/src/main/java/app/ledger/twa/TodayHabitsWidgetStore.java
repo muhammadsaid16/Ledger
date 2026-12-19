@@ -14,6 +14,7 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Collections;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
@@ -30,12 +31,21 @@ final class TodayHabitsWidgetStore {
     static final class HabitRow {
         final String id;
         final String title;
+        final String description;
+        final int targetValue;
+        final String unit;
+        final List<Integer> scheduleDays;
         final boolean completed;
         final boolean scheduledToday;
 
-        HabitRow(String id, String title, boolean completed, boolean scheduledToday) {
+        HabitRow(String id, String title, String description, int targetValue, String unit,
+                List<Integer> scheduleDays, boolean completed, boolean scheduledToday) {
             this.id = id;
             this.title = title;
+            this.description = description;
+            this.targetValue = targetValue;
+            this.unit = unit;
+            this.scheduleDays = Collections.unmodifiableList(scheduleDays);
             this.completed = completed;
             this.scheduledToday = scheduledToday;
         }
@@ -62,9 +72,23 @@ final class TodayHabitsWidgetStore {
             if (habit == null || habit.optBoolean("archived", false)) continue;
             String id = habit.optString("id", "");
             if (id.isEmpty()) continue;
+            JSONArray storedDays = habit.optJSONArray("scheduleDays");
+            List<Integer> scheduleDays = new ArrayList<>();
+            if (storedDays != null) {
+                for (int j = 0; j < storedDays.length(); j++) {
+                    int value = storedDays.optInt(j, -1);
+                    if (value >= 1 && value <= 7 && !scheduleDays.contains(value)) {
+                        scheduleDays.add(value);
+                    }
+                }
+            }
             rows.add(new HabitRow(
                     id,
                     habit.optString("title", "Habit"),
+                    habit.optString("description", ""),
+                    Math.max(0, habit.optInt("targetValue", 0)),
+                    habit.optString("unit", ""),
+                    scheduleDays,
                     Boolean.TRUE.equals(completed.get(id)),
                     isScheduled(habit.optJSONArray("scheduleDays"), day)));
         }
@@ -104,18 +128,25 @@ final class TodayHabitsWidgetStore {
         return false;
     }
 
-    static synchronized boolean addHabit(Context context, String title) {
+    static synchronized boolean addHabit(Context context, String title, String description,
+            int targetValue, String unit, List<Integer> scheduleDays) {
         String cleaned = title == null ? "" : title.trim();
-        if (cleaned.isEmpty()) return false;
+        if (cleaned.isEmpty() || scheduleDays == null || scheduleDays.isEmpty()) return false;
         ensureMigrated(context);
         JSONArray habits = readArray(context, HABITS_KEY);
         JSONObject habit = new JSONObject();
-        JSONArray days = new JSONArray();
         try {
-            for (int day = 1; day <= 7; day++) days.put(day);
+            JSONArray days = toJsonDays(scheduleDays);
             habit.put("id", UUID.randomUUID().toString());
             habit.put("title", cleaned);
             habit.put("scheduleDays", days);
+            String cleanedDescription = description == null ? "" : description.trim();
+            String cleanedUnit = unit == null ? "" : unit.trim();
+            if (!cleanedDescription.isEmpty()) habit.put("description", cleanedDescription);
+            if (targetValue > 0) {
+                habit.put("targetValue", targetValue);
+                if (!cleanedUnit.isEmpty()) habit.put("unit", cleanedUnit);
+            }
             habit.put("source", "android");
             habit.put("createdAt", new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US)
                     .format(new Date()));
@@ -127,69 +158,90 @@ final class TodayHabitsWidgetStore {
         }
     }
 
-    static synchronized boolean deleteHabit(Context context, String habitId) {
+    static synchronized boolean updateHabit(Context context, String habitId, String title,
+            String description, int targetValue, String unit, List<Integer> scheduleDays) {
+        String cleaned = title == null ? "" : title.trim();
+        if (habitId == null || cleaned.isEmpty() || scheduleDays == null || scheduleDays.isEmpty()) {
+            return false;
+        }
+        ensureMigrated(context);
+        JSONArray habits = readArray(context, HABITS_KEY);
+        for (int i = 0; i < habits.length(); i++) {
+            JSONObject habit = habits.optJSONObject(i);
+            if (habit == null || !habitId.equals(habit.optString("id"))) continue;
+            try {
+                habit.put("title", cleaned);
+                habit.put("scheduleDays", toJsonDays(scheduleDays));
+                String cleanedDescription = description == null ? "" : description.trim();
+                String cleanedUnit = unit == null ? "" : unit.trim();
+                if (cleanedDescription.isEmpty()) habit.remove("description");
+                else habit.put("description", cleanedDescription);
+                if (targetValue > 0) {
+                    habit.put("targetValue", targetValue);
+                    if (cleanedUnit.isEmpty()) habit.remove("unit");
+                    else habit.put("unit", cleanedUnit);
+                } else {
+                    habit.remove("targetValue");
+                    habit.remove("unit");
+                }
+                habit.put("updatedAt", System.currentTimeMillis());
+                writeArray(context, HABITS_KEY, habits);
+                return true;
+            } catch (JSONException error) {
+                return false;
+            }
+        }
+        return false;
+    }
+
+    static synchronized boolean setScheduleDay(Context context, String habitId, int day,
+            boolean active) {
+        if (habitId == null || day < 1 || day > 7) return false;
+        ensureMigrated(context);
+        JSONArray habits = readArray(context, HABITS_KEY);
+        for (int i = 0; i < habits.length(); i++) {
+            JSONObject habit = habits.optJSONObject(i);
+            if (habit == null || !habitId.equals(habit.optString("id"))) continue;
+            JSONArray storedDays = habit.optJSONArray("scheduleDays");
+            List<Integer> days = new ArrayList<>();
+            if (storedDays != null) {
+                for (int j = 0; j < storedDays.length(); j++) {
+                    int value = storedDays.optInt(j, -1);
+                    if (value >= 1 && value <= 7 && !days.contains(value)) days.add(value);
+                }
+            }
+            if (active && !days.contains(day)) days.add(day);
+            if (!active) days.remove(Integer.valueOf(day));
+            if (days.isEmpty()) return false;
+            try {
+                habit.put("scheduleDays", toJsonDays(days));
+                habit.put("updatedAt", System.currentTimeMillis());
+                writeArray(context, HABITS_KEY, habits);
+                return true;
+            } catch (JSONException error) {
+                return false;
+            }
+        }
+        return false;
+    }
+
+    static synchronized boolean archiveHabit(Context context, String habitId) {
         if (habitId == null) return false;
         ensureMigrated(context);
         JSONArray habits = readArray(context, HABITS_KEY);
-        JSONArray retained = new JSONArray();
-        boolean removed = false;
         for (int i = 0; i < habits.length(); i++) {
             JSONObject habit = habits.optJSONObject(i);
-            if (habit == null) continue;
-            if (habitId.equals(habit.optString("id"))) removed = true;
-            else retained.put(habit);
-        }
-        if (!removed) return false;
-        JSONArray entries = readArray(context, ENTRIES_KEY);
-        JSONArray retainedEntries = new JSONArray();
-        for (int i = 0; i < entries.length(); i++) {
-            JSONObject entry = entries.optJSONObject(i);
-            if (entry != null && !habitId.equals(entry.optString("habitId"))) retainedEntries.put(entry);
-        }
-        writeArray(context, HABITS_KEY, retained);
-        writeArray(context, ENTRIES_KEY, retainedEntries);
-        return true;
-    }
-
-    /** Replaces Android-local habits and history from Ledger's exported JSON backup. */
-    static synchronized int importBackup(Context context, JSONObject backup) throws JSONException {
-        JSONArray sourceHabits = backup.optJSONArray("habits");
-        if (sourceHabits == null) throw new JSONException("Backup does not contain habits.");
-
-        JSONArray habits = new JSONArray();
-        java.util.HashSet<String> ids = new java.util.HashSet<>();
-        for (int i = 0; i < sourceHabits.length(); i++) {
-            JSONObject original = sourceHabits.optJSONObject(i);
-            if (original == null || original.optBoolean("archived", false)) continue;
-            String id = original.optString("id", "").trim();
-            String title = original.optString("title", "").trim();
-            if (id.isEmpty() || title.isEmpty() || ids.contains(id)) continue;
-            JSONObject habit = new JSONObject(original.toString());
-            habit.put("source", "ledger");
-            JSONArray days = habit.optJSONArray("scheduleDays");
-            if (days == null) {
-                days = new JSONArray();
-                for (int day = 1; day <= 7; day++) days.put(day);
-                habit.put("scheduleDays", days);
-            }
-            habits.put(habit);
-            ids.add(id);
-        }
-
-        JSONArray entries = new JSONArray();
-        JSONArray sourceEntries = backup.optJSONArray("entries");
-        if (sourceEntries != null) {
-            for (int i = 0; i < sourceEntries.length(); i++) {
-                JSONObject original = sourceEntries.optJSONObject(i);
-                if (original == null || !ids.contains(original.optString("habitId"))) continue;
-                if (original.optString("date", "").isEmpty()) continue;
-                entries.put(new JSONObject(original.toString()));
+            if (habit == null || !habitId.equals(habit.optString("id"))) continue;
+            try {
+                habit.put("archived", true);
+                habit.put("updatedAt", System.currentTimeMillis());
+                writeArray(context, HABITS_KEY, habits);
+                return true;
+            } catch (JSONException error) {
+                return false;
             }
         }
-
-        writeArray(context, HABITS_KEY, habits);
-        writeArray(context, ENTRIES_KEY, entries);
-        return habits.length();
+        return false;
     }
 
     /** Merges the current Ledger page snapshot into Android-owned widget storage. */
@@ -382,6 +434,19 @@ final class TodayHabitsWidgetStore {
         if (days == null) return false;
         for (int i = 0; i < days.length(); i++) if (days.optInt(i) == day) return true;
         return false;
+    }
+
+    private static JSONArray toJsonDays(List<Integer> values) {
+        List<Integer> ordered = new ArrayList<>();
+        for (Integer value : values) {
+            if (value != null && value >= 1 && value <= 7 && !ordered.contains(value)) {
+                ordered.add(value);
+            }
+        }
+        Collections.sort(ordered);
+        JSONArray result = new JSONArray();
+        for (Integer value : ordered) result.put(value);
+        return result;
     }
 
     static String today() {

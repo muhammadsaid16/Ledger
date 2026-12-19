@@ -24,4 +24,15 @@
     <color name="native_secondary">#65716C</color>
     <color name="native_input_background">#F7F9F7</color>
     <color name="native_import_background">#EAF2EE</color>
+    <color name="native_canvas">#FFFBEB</color>
+    <color name="native_surface_alt">#FDF6E7</color>
+    <color name="native_surface_raised">#F7EEDD</color>
+    <color name="native_border">#F0E2C9</color>
+    <color name="native_ink">#0F172A</color>
+    <color name="native_muted">#475569</color>
+    <color name="native_accent">#B45309</color>
+    <color name="native_accent_pressed">#92400E</color>
+    <color name="native_on_accent">#FFFBEB</color>
+    <color name="native_danger">#B91C1C</color>
+    <color name="native_ripple">#22B45309</color>
 </resources>

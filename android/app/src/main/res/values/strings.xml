@@ -23,20 +23,37 @@
   <string name="widget_today_label">TODAY’S HABITS</string>
   <string name="widget_open_app_label">Manage habits</string>
   <string name="native_app_title">Ledger habits</string>
-  <string name="native_progress_format">%1$d / %2$d done today</string>
   <string name="native_sync_not_yet">Not synced yet. Open full Ledger to sync.</string>
   <string name="native_sync_at">Last synced from Ledger at %1$s</string>
   <string name="native_add_error">Enter a habit name first.</string>
   <string name="native_open_ledger_error">Could not open Ledger. Try opening it from the app icon.</string>
-  <string name="native_due_today">Due today</string>
-  <string name="native_not_scheduled_today">Not scheduled today</string>
-  <string name="native_toggle_description">Mark %1$s done today</string>
-  <string name="native_delete_description">Delete %1$s</string>
-  <string name="native_import_picker_title">Choose a Ledger JSON backup</string>
-  <string name="native_import_error">Could not import this backup. Choose a Ledger JSON backup.</string>
-  <plurals name="native_import_success">
-    <item quantity="one">Imported %1$d habit.</item>
-    <item quantity="other">Imported %1$d habits.</item>
+  <string name="native_edit_description">Edit %1$s</string>
+  <string name="native_archive_description">Archive %1$s</string>
+  <string name="native_habit_title_label">Habit title</string>
+  <string name="native_habit_title_hint">e.g. Read non-fiction</string>
+  <string name="native_habit_description_label">Description (optional)</string>
+  <string name="native_habit_description_hint">e.g. Before going to bed</string>
+  <string name="native_numeric_goal">Measurable numeric goal</string>
+  <string name="native_daily_target_label">Daily target</string>
+  <string name="native_unit_label">Unit</string>
+  <string name="native_target_days_label">Target days</string>
+  <string name="native_create_habit_title">Create Habit</string>
+  <string name="native_edit_habit_title">Edit Habit</string>
+  <string name="native_cancel">Cancel</string>
+  <string name="native_save_habit">Save Habit</string>
+  <string name="native_update_habit">Update Habit</string>
+  <string name="native_target_error">Enter a target greater than zero.</string>
+  <string name="native_habit_save_error">Could not save this habit. Try again.</string>
+  <string name="native_schedule_day_description">%1$s. Toggle scheduled day.</string>
+  <string name="native_schedule_one_day">Choose at least one day.</string>
+  <string name="native_every_day">Every day</string>
+  <string name="native_weekdays">Weekdays</string>
+  <string name="native_archive_title">Delete Habit?</string>
+  <string name="native_archive_message">Are you sure you want to delete \"%1$s\"? Past entries and history will stay preserved in your records.</string>
+  <string name="native_archive_action">Delete Habit</string>
+  <plurals name="native_days_per_week">
+    <item quantity="one">1 day/week</item>
+    <item quantity="other">%1$d days/week</item>
   </plurals>
   
 

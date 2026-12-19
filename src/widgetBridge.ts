@@ -3,6 +3,7 @@ export interface WidgetHabitSnapshot {
   habits: Array<{
     id: string;
     title: string;
+    description?: string;
     scheduleDays: number[];
     archived?: boolean;
     targetValue?: number;

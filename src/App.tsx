@@ -88,6 +88,7 @@ export const App: React.FC = () => {
       habits: data.habits.map((habit) => ({
         id: habit.id,
         title: habit.title,
+        description: habit.description,
         scheduleDays: habit.scheduleDays,
         archived: habit.archived,
         targetValue: habit.targetValue,

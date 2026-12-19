@@ -2,10 +2,10 @@
 <resources>
     <style name="NativeHabitsTheme" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:fontFamily">sans</item>
-        <item name="android:colorAccent">#357A68</item>
+        <item name="android:colorAccent">@color/native_accent</item>
         <item name="android:windowLightStatusBar">true</item>
-        <item name="android:statusBarColor">#F6F8F6</item>
-        <item name="android:navigationBarColor">#F6F8F6</item>
+        <item name="android:statusBarColor">@color/native_canvas</item>
+        <item name="android:navigationBarColor">@color/native_canvas</item>
         <item name="android:windowLightNavigationBar">true</item>
         <item name="android:windowActionModeOverlay">true</item>
     </style>

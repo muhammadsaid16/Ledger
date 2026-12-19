@@ -2,51 +2,100 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:minHeight="60dp"
-    android:gravity="center_vertical"
-    android:orientation="horizontal">
+    android:layout_marginBottom="16dp"
+    android:background="@drawable/native_card_background"
+    android:orientation="vertical"
+    android:padding="20dp">
 
     <LinearLayout
-        android:layout_width="0dp"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_weight="1"
-        android:orientation="vertical"
-        android:paddingTop="8dp"
-        android:paddingBottom="8dp">
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
 
         <TextView
             android:id="@+id/native_habit_title"
-            android:layout_width="match_parent"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
+            android:layout_weight="1"
             android:maxLines="2"
-            android:textColor="@color/widget_ink"
-            android:textSize="15sp" />
+            android:textColor="@color/native_ink"
+            android:textSize="15sp"
+            android:textStyle="bold" />
 
         <TextView
-            android:id="@+id/native_habit_schedule"
-            android:layout_width="match_parent"
+            android:id="@+id/native_habit_target"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="3dp"
-            android:text="Daily"
-            android:textColor="@color/native_secondary"
-            android:textSize="12sp" />
+            android:layout_marginStart="8dp"
+            android:background="@drawable/native_target_badge"
+            android:paddingStart="8dp"
+            android:paddingTop="4dp"
+            android:paddingEnd="8dp"
+            android:paddingBottom="4dp"
+            android:textColor="@color/native_accent"
+            android:textSize="11sp"
+            android:visibility="gone" />
     </LinearLayout>
 
-    <CheckBox
-        android:id="@+id/native_habit_check"
-        android:layout_width="48dp"
-        android:layout_height="48dp"
-        android:buttonTint="@color/widget_accent" />
-
-    <Button
-        android:id="@+id/native_habit_delete"
-        android:layout_width="48dp"
-        android:layout_height="48dp"
-        android:backgroundTint="@android:color/transparent"
-        android:minWidth="48dp"
-        android:minHeight="48dp"
-        android:text="×"
-        android:textAllCaps="false"
+    <TextView
+        android:id="@+id/native_habit_description"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
         android:textColor="@color/native_secondary"
-        android:textSize="24sp" />
+        android:textSize="12sp"
+        android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/native_habit_schedule"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:textColor="@color/native_muted"
+        android:textSize="11sp" />
+
+    <HorizontalScrollView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:fillViewport="false"
+        android:scrollbars="none">
+
+        <LinearLayout
+            android:id="@+id/native_habit_days"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal" />
+    </HorizontalScrollView>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:gravity="end|center_vertical"
+        android:orientation="horizontal">
+
+        <ImageButton
+            android:id="@+id/native_habit_edit"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="@drawable/native_text_button"
+            android:contentDescription="Edit habit"
+            android:padding="12dp"
+            android:src="@drawable/native_edit_icon"
+            android:tint="@color/native_accent" />
+
+        <ImageButton
+            android:id="@+id/native_habit_delete"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_marginStart="8dp"
+            android:background="@drawable/native_text_button"
+            android:contentDescription="Archive habit"
+            android:padding="12dp"
+            android:src="@drawable/native_archive_icon"
+            android:tint="@color/native_danger" />
+    </LinearLayout>
 </LinearLayout>
