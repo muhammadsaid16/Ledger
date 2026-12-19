@@ -15,6 +15,13 @@
      limitations under the License.
 -->
 <resources>
+  <string name="widget_name">Today habits</string>
+  <string name="widget_description">See today’s habits and mark them done from your home screen.</string>
+  <string name="widget_progress_format">%1$d / %2$d done</string>
+  <string name="widget_empty_today">No habits scheduled today.</string>
+  <string name="widget_empty_not_loaded">Open Ledger once to load your habits.</string>
+  <string name="widget_today_label">TODAY’S HABITS</string>
+  <string name="widget_open_app_label">Open Ledger</string>
   
 
   <!--

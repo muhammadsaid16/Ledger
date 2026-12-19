@@ -19,6 +19,8 @@ import android.content.pm.ActivityInfo;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import androidx.browser.customtabs.CustomTabsCallback;
+import com.google.androidbrowserhelper.trusted.TwaLauncher;
 
 
 
@@ -50,5 +52,28 @@ public class LauncherActivity
         
 
         return uri;
+    }
+
+    @Override
+    protected CustomTabsCallback getCustomTabsCallback() {
+        return TodayHabitsTwaBridge.getCallback();
+    }
+
+    @Override
+    protected TwaLauncher createTwaLauncher() {
+        return new WidgetMessagingTwaLauncher(this);
+    }
+
+    /** Retains the TWA's session for its native PostMessage channel before the activity unbinds. */
+    private static final class WidgetMessagingTwaLauncher extends TwaLauncher {
+        WidgetMessagingTwaLauncher(LauncherActivity activity) {
+            super(activity);
+        }
+
+        @Override
+        public void destroy() {
+            TodayHabitsTwaBridge.captureSession(this);
+            super.destroy();
+        }
     }
 }

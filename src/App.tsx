@@ -25,6 +25,7 @@ import {
   getDayOfWeek,
   getSavedUserName,
   saveUserName,
+  applyWidgetActions,
 } from './storage';
 import { THEMES, applyTheme, getSavedThemeId } from './themes';
 import { sound } from './audio';
@@ -40,6 +41,13 @@ import {
 } from './money/storage';
 import { MoneyAccount, MoneyBudget, MoneyTransaction } from './money/types';
 import { CoachSettings, isCoachSettings, saveCoachSettings } from './coach/settings';
+import {
+  acknowledgeWidgetActions,
+  publishWidgetSnapshot,
+  releaseWidgetActions,
+  setWidgetAppReady,
+  subscribeToWidgetActions,
+} from './widgetBridge';
 
 export const App: React.FC = () => {
   const [currentTab, setCurrentTab] = useState<NavTab>('dashboard');
@@ -57,6 +65,7 @@ export const App: React.FC = () => {
   const [isThemeModalOpen, setIsThemeModalOpen] = useState(false);
   const [isShortcutsModalOpen, setIsShortcutsModalOpen] = useState(false);
   const [selectedHabitIndex, setSelectedHabitIndex] = useState(0);
+  const [widgetDataReady, setWidgetDataReady] = useState(false);
 
   const { habits, entries } = data;
   const currentTheme = THEMES.find((t) => t.id === currentThemeId) || THEMES[0];
@@ -71,10 +80,51 @@ export const App: React.FC = () => {
         setData(dexieData);
       }
       syncManager.confirmAppState(dexieData.habits, dexieData.entries);
+      setWidgetDataReady(true);
+      setWidgetAppReady();
     });
 
     loadMoney().then((moneyData) => setMoney(moneyData));
   }, []);
+
+  // Android widget taps are held until Dexie and the sync baseline are ready.
+  useEffect(() => {
+    let actionQueue = Promise.resolve();
+    return subscribeToWidgetActions((actions) => {
+      actionQueue = actionQueue.then(async () => {
+        try {
+          const fresh = await applyWidgetActions(actions);
+          setData(fresh);
+          syncManager.confirmAppState(fresh.habits, fresh.entries);
+          acknowledgeWidgetActions(actions.map((action) => action.actionId));
+        } catch (error) {
+          releaseWidgetActions(actions.map((action) => action.actionId));
+          console.error('Failed to apply Android widget actions:', error);
+        }
+      });
+    });
+  }, []);
+
+  // Publish the current habits and today's completion state to the native widget.
+  useEffect(() => {
+    if (!widgetDataReady) return;
+    const today = getTodayString();
+    publishWidgetSnapshot({
+      date: today,
+      habits: data.habits
+        .filter((habit) => !habit.archived)
+        .map((habit) => ({
+          id: habit.id,
+          title: habit.title,
+          scheduleDays: habit.scheduleDays,
+          targetValue: habit.targetValue,
+          unit: habit.unit,
+        })),
+      entries: data.entries
+        .filter((entry) => entry.date === today && entry.completed)
+        .map((entry) => ({ habitId: entry.habitId, completed: true })),
+    });
+  }, [data, widgetDataReady]);
 
   // Device sync: pull records that arrived from the paired device
   useEffect(() => {
