@@ -20,6 +20,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import androidx.browser.customtabs.CustomTabsCallback;
+import androidx.browser.trusted.TrustedWebActivityIntent;
 import com.google.androidbrowserhelper.trusted.TwaLauncher;
 
 
@@ -64,16 +65,16 @@ public class LauncherActivity
         return new WidgetMessagingTwaLauncher(this);
     }
 
-    /** Retains the TWA's session for its native PostMessage channel before the activity unbinds. */
+    /** Retains the session after creation and before Chrome can emit PostMessage callbacks. */
     private static final class WidgetMessagingTwaLauncher extends TwaLauncher {
         WidgetMessagingTwaLauncher(LauncherActivity activity) {
             super(activity);
         }
 
         @Override
-        public void destroy() {
+        protected TrustedWebActivityIntent onPrepareIntent(TrustedWebActivityIntent intent) {
             TodayHabitsTwaBridge.captureSession(this);
-            super.destroy();
+            return super.onPrepareIntent(intent);
         }
     }
 }
