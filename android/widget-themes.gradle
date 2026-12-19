@@ -1,0 +1,81 @@
+import groovy.json.JsonSlurper
+
+// The web app and Android widgets read the same palette catalog.
+def catalogFile = rootProject.file('../shared/themes.json')
+def themeResources = layout.buildDirectory.dir('generated/res/widgetThemes')
+def templateDirectory = file('src/main/res')
+def templateNames = [
+    'layout/widget_today_habits.xml',
+    'layout/widget_today_habit_row.xml',
+    'drawable/widget_background.xml',
+    'drawable/widget_check_open.xml',
+    'drawable/widget_check_done.xml',
+    'drawable/widget_progress_track.xml',
+    'drawable/widget_check_icon.xml',
+    'drawable/widget_calendar_icon.xml',
+    'drawable/widget_stepper_background.xml',
+    'drawable/native_callout_background.xml',
+    'drawable/native_card_background.xml',
+    'drawable/native_text_button.xml',
+]
+def colorTokens = [
+    native_canvas: 'canvas', native_surface_alt: 'sidebar', native_surface_raised: 'raised',
+    native_ink: 'text', native_muted: 'muted', native_secondary: 'dim',
+    native_accent: 'gold', native_on_accent: 'on-gold', native_border: 'line',
+    native_ripple: 'gold-wash', widget_white: 's1',
+]
+
+def androidColor = { String value ->
+    if (value.startsWith('#')) return value
+    def rgba = value =~ /rgba\((\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\)/
+    if (!rgba.matches()) throw new GradleException("Unsupported theme color: ${value}")
+    return String.format('#%02x%02x%02x%02x',
+        Math.round(Float.parseFloat(rgba[0][4]) * 255),
+        Integer.parseInt(rgba[0][1]), Integer.parseInt(rgba[0][2]), Integer.parseInt(rgba[0][3]))
+}
+
+def generateWidgetThemes = tasks.register('generateWidgetThemes') {
+    inputs.file(catalogFile)
+    templateNames.each { inputs.file(new File(templateDirectory, it)) }
+    outputs.dir(themeResources)
+    doLast {
+        def destination = themeResources.get().asFile
+        delete(destination)
+        def palettes = new JsonSlurper().parse(catalogFile)
+        def drawableNames = templateNames.findAll { it.startsWith('drawable/') }
+            .collect { it.substring('drawable/'.length(), it.length() - '.xml'.length()) }
+        def colors = new StringBuilder('<?xml version="1.0" encoding="utf-8"?>\n<resources>\n')
+        palettes.each { palette ->
+            String suffix = palette.id.replace('-', '_')
+            palette.variables.each { token, value ->
+                String name = token.substring('--ob-'.length()).replace('-', '_')
+                colors.append("    <color name=\"widget_${suffix}_${name}\">${androidColor(value)}</color>\n")
+            }
+            templateNames.each { template ->
+                String xml = new File(templateDirectory, template).getText('UTF-8')
+                xml = xml.replaceAll(/@color\/([a-z0-9_]+)/) { match, name ->
+                    colorTokens.containsKey(name)
+                        ? "@color/widget_${suffix}_${colorTokens[name].replace('-', '_')}"
+                        : match
+                }
+                xml = xml.replaceAll(/@drawable\/([a-z0-9_]+)/) { match, name ->
+                    drawableNames.contains(name) ? "@drawable/${name}_${suffix}" : match
+                }
+                if (template == 'drawable/widget_progress_track.xml') {
+                    xml = xml.replace("@color/widget_${suffix}_line", "@color/widget_${suffix}_track")
+                }
+                File output = new File(destination, template.replace('.xml', "_${suffix}.xml"))
+                output.parentFile.mkdirs()
+                output.setText(xml, 'UTF-8')
+            }
+        }
+        colors.append('</resources>\n')
+        File output = new File(destination, 'values/widget_theme_colors.xml')
+        output.parentFile.mkdirs()
+        output.setText(colors.toString(), 'UTF-8')
+    }
+}
+
+android.sourceSets.main.res.srcDir(themeResources)
+android.sourceSets.main.assets.srcDir(rootProject.file('../shared'))
+preBuild.dependsOn(generateWidgetThemes)

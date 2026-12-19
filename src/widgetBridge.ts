@@ -1,5 +1,6 @@
 export interface WidgetHabitSnapshot {
   date: string;
+  themeId?: string;
   habits: Array<{
     id: string;
     title: string;

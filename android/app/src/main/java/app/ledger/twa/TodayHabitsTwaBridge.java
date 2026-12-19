@@ -129,6 +129,7 @@ final class TodayHabitsTwaBridge {
 
             int synced = TodayHabitsWidgetStore.mergeLedgerSnapshot(
                     Application.getInstance(), snapshot);
+            WidgetTheme.rememberAppTheme(Application.getInstance(), snapshot.optString("themeId", ""));
             TodayHabitsWidgetProvider.refreshAll(Application.getInstance());
             Log.i(TAG, "Synced " + synced + " Ledger habits into Android storage.");
         } catch (JSONException error) {

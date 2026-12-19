@@ -168,6 +168,12 @@
 
         <activity android:name="com.google.androidbrowserhelper.trusted.FocusActivity" />
 
+        <activity
+            android:name=".WidgetThemeActivity"
+            android:exported="false"
+            android:label="@string/widget_theme_title"
+            android:theme="@style/NativeHabitsTheme" />
+
         <activity android:name="com.google.androidbrowserhelper.trusted.WebViewFallbackActivity"
             android:configChanges="orientation|screenSize" />
 

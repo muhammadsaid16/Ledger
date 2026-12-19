@@ -15,13 +15,14 @@ public class TodayHabitsWidgetService extends RemoteViewsService {
 
     private final class HabitsFactory implements RemoteViewsFactory {
         private List<TodayHabitsWidgetStore.HabitRow> habits;
+        private WidgetTheme.Palette theme;
 
         @Override public void onCreate() { load(); }
         @Override public void onDataSetChanged() { load(); }
         @Override public void onDestroy() { habits = null; }
         @Override public int getCount() { return habits == null ? 0 : habits.size(); }
         @Override public RemoteViews getLoadingView() { return null; }
-        @Override public int getViewTypeCount() { return 1; }
+        @Override public int getViewTypeCount() { return WidgetTheme.all(TodayHabitsWidgetService.this).size(); }
         @Override public long getItemId(int position) { return position; }
         @Override public boolean hasStableIds() { return false; }
 
@@ -29,12 +30,15 @@ public class TodayHabitsWidgetService extends RemoteViewsService {
         public RemoteViews getViewAt(int position) {
             if (habits == null || position < 0 || position >= habits.size()) return null;
             TodayHabitsWidgetStore.HabitRow habit = habits.get(position);
-            RemoteViews row = new RemoteViews(getPackageName(), R.layout.widget_today_habit_row);
+            RemoteViews row = new RemoteViews(getPackageName(),
+                    theme.layout(TodayHabitsWidgetService.this, "widget_today_habit_row"));
             row.setTextViewText(R.id.widget_habit_title, habit.title);
             row.setImageViewResource(R.id.widget_habit_check,
-                    habit.completed ? R.drawable.widget_check_icon : android.R.color.transparent);
+                    habit.completed ? theme.drawable(TodayHabitsWidgetService.this, "widget_check_icon")
+                            : android.R.color.transparent);
             row.setInt(R.id.widget_habit_check, "setBackgroundResource",
-                    habit.completed ? R.drawable.widget_check_done : R.drawable.widget_check_open);
+                    theme.drawable(TodayHabitsWidgetService.this,
+                            habit.completed ? "widget_check_done" : "widget_check_open"));
 
             row.setTextViewText(R.id.widget_habit_description, habit.description);
             row.setViewVisibility(R.id.widget_habit_description,
@@ -71,6 +75,7 @@ public class TodayHabitsWidgetService extends RemoteViewsService {
         }
 
         private void load() {
+            theme = WidgetTheme.get(TodayHabitsWidgetService.this);
             habits = TodayHabitsWidgetStore.getTodayHabits(TodayHabitsWidgetService.this);
         }
     }

@@ -85,6 +85,7 @@ export const App: React.FC = () => {
     if (!widgetDataReady) return;
     publishWidgetSnapshot({
       date: todayStr,
+      themeId: currentThemeId,
       habits: data.habits.map((habit) => ({
         id: habit.id,
         title: habit.title,
@@ -104,7 +105,7 @@ export const App: React.FC = () => {
           updatedAt: entry.updatedAt,
         })),
     });
-  }, [data, todayStr, widgetDataReady]);
+  }, [data, todayStr, widgetDataReady, currentThemeId]);
 
   // Device sync: pull records that arrived from the paired device
   useEffect(() => {

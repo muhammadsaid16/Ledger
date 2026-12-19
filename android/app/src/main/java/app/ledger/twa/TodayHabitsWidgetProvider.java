@@ -61,7 +61,9 @@ public class TodayHabitsWidgetProvider extends AppWidgetProvider {
         int complete = 0;
         for (TodayHabitsWidgetStore.HabitRow habit : habits) if (habit.completed) complete++;
 
-        RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_today_habits);
+        WidgetTheme.Palette theme = WidgetTheme.get(context);
+        RemoteViews views = new RemoteViews(context.getPackageName(),
+                theme.layout(context, "widget_today_habits"));
         int percentage = habits.isEmpty() ? 0 : Math.round(100f * complete / habits.size());
         String count = context.getString(R.string.widget_progress_format, complete, habits.size());
         views.setTextViewText(R.id.widget_progress, count);
@@ -90,7 +92,7 @@ public class TodayHabitsWidgetProvider extends AppWidgetProvider {
                         : R.string.widget_empty_not_loaded));
 
         Intent serviceIntent = new Intent(context, TodayHabitsWidgetService.class);
-        serviceIntent.setData(Uri.parse("todayhabits://overview/" + widgetId));
+        serviceIntent.setData(Uri.parse("todayhabits://overview/" + widgetId + "/" + theme.id));
         views.setRemoteAdapter(R.id.widget_habit_list, serviceIntent);
         views.setEmptyView(R.id.widget_habit_list, R.id.widget_empty);
 
@@ -111,6 +113,11 @@ public class TodayHabitsWidgetProvider extends AppWidgetProvider {
                 openIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         views.setOnClickPendingIntent(R.id.widget_open_app, openApp);
+
+        Intent themeIntent = new Intent(context, WidgetThemeActivity.class);
+        PendingIntent openTheme = PendingIntent.getActivity(context, widgetId, themeIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        views.setOnClickPendingIntent(R.id.widget_theme_button, openTheme);
 
         manager.updateAppWidget(widgetId, views);
         manager.notifyAppWidgetViewDataChanged(widgetId, R.id.widget_habit_list);

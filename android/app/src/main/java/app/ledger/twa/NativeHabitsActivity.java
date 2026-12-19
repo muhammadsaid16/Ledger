@@ -53,6 +53,8 @@ public class NativeHabitsActivity extends Activity {
 
         findViewById(R.id.native_add_button).setOnClickListener(view -> showHabitDialog(null));
         findViewById(R.id.native_open_ledger).setOnClickListener(view -> openFullLedger());
+        findViewById(R.id.native_widget_theme).setOnClickListener(view ->
+                startActivity(new Intent(this, WidgetThemeActivity.class)));
         renderHabits();
     }
 
