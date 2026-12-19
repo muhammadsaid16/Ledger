@@ -39,13 +39,14 @@ public class NativeHabitsActivity extends Activity {
     private LinearLayout habitList;
     private TextView emptyState;
     private TextView syncStatus;
+    private WidgetTheme.Palette theme;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        theme = WidgetTheme.get(this);
+        setTheme(theme.activityStyle(this));
         super.onCreate(savedInstanceState);
-        getWindow().setStatusBarColor(getColor(R.color.native_canvas));
-        getWindow().setNavigationBarColor(getColor(R.color.native_canvas));
-        setContentView(R.layout.activity_native_habits);
+        setContentView(theme.layout(this, "activity_native_habits"));
 
         habitList = findViewById(R.id.native_habit_list);
         emptyState = findViewById(R.id.native_empty);
@@ -61,6 +62,10 @@ public class NativeHabitsActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (!theme.id.equals(WidgetTheme.get(this).id)) {
+            recreate();
+            return;
+        }
         if (habitList != null) renderHabits();
     }
 
@@ -77,7 +82,7 @@ public class NativeHabitsActivity extends Activity {
         emptyState.setVisibility(habits.isEmpty() ? View.VISIBLE : View.GONE);
 
         for (TodayHabitsWidgetStore.HabitRow habit : habits) {
-            View row = getLayoutInflater().inflate(R.layout.native_habit_row, habitList, false);
+            View row = getLayoutInflater().inflate(theme.layout(this, "native_habit_row"), habitList, false);
             TextView title = row.findViewById(R.id.native_habit_title);
             TextView description = row.findViewById(R.id.native_habit_description);
             TextView target = row.findViewById(R.id.native_habit_target);
@@ -123,16 +128,13 @@ public class NativeHabitsActivity extends Activity {
             toggle.setText(DAY_SHORT[index]);
             toggle.setTextSize(11);
             toggle.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-            toggle.setTextColor(getColor(habit.scheduleDays.contains(day)
-                    ? R.color.native_on_accent : R.color.native_muted));
             toggle.setPadding(0, 0, 0, 0);
             toggle.setMinWidth(0);
             toggle.setMinimumWidth(0);
             toggle.setMinHeight(0);
             toggle.setMinimumHeight(0);
-            toggle.setBackgroundResource(habit.scheduleDays.contains(day)
-                    ? R.drawable.native_day_selected : R.drawable.native_day_unselected);
             toggle.setChecked(habit.scheduleDays.contains(day));
+            applyDayStyle(toggle, toggle.isChecked());
             toggle.setContentDescription(getString(R.string.native_schedule_day_description,
                     DAY_NAMES[index]));
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(dp(40), dp(44));
@@ -166,9 +168,7 @@ public class NativeHabitsActivity extends Activity {
             boolean selected, ToggleButton button) {
         boolean saved = TodayHabitsWidgetStore.setScheduleDay(this, habit.id, day, selected);
         if (!saved) return;
-        button.setBackgroundResource(selected
-                ? R.drawable.native_day_selected : R.drawable.native_day_unselected);
-        button.setTextColor(getColor(selected ? R.color.native_on_accent : R.color.native_muted));
+        applyDayStyle(button, selected);
         refreshWidget();
         renderHabits();
     }
@@ -193,7 +193,7 @@ public class NativeHabitsActivity extends Activity {
         LinearLayout numericCard = new LinearLayout(this);
         numericCard.setOrientation(LinearLayout.VERTICAL);
         numericCard.setPadding(dp(12), dp(8), dp(12), dp(10));
-        numericCard.setBackgroundResource(R.drawable.native_numeric_card_background);
+        numericCard.setBackgroundResource(theme.drawable(this, "native_numeric_card_background"));
         LinearLayout.LayoutParams numericParams = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         numericParams.topMargin = dp(16);
@@ -201,7 +201,7 @@ public class NativeHabitsActivity extends Activity {
 
         CheckBox numericGoal = new CheckBox(this);
         numericGoal.setText(R.string.native_numeric_goal);
-        numericGoal.setTextColor(getColor(R.color.native_ink));
+        numericGoal.setTextColor(theme.color("text"));
         numericGoal.setTextSize(13);
         numericGoal.setChecked(existing != null && existing.targetValue > 0);
         numericCard.addView(numericGoal, new LinearLayout.LayoutParams(
@@ -348,9 +348,9 @@ public class NativeHabitsActivity extends Activity {
     }
 
     private void applyDayStyle(ToggleButton button, boolean selected) {
-        button.setBackgroundResource(selected
-                ? R.drawable.native_day_selected : R.drawable.native_day_unselected);
-        button.setTextColor(getColor(selected ? R.color.native_on_accent : R.color.native_muted));
+        button.setBackgroundResource(theme.drawable(this,
+                selected ? "native_day_selected" : "native_day_unselected"));
+        button.setTextColor(theme.color(selected ? "on-gold" : "muted"));
     }
 
     private void confirmArchive(TodayHabitsWidgetStore.HabitRow habit) {
@@ -378,7 +378,7 @@ public class NativeHabitsActivity extends Activity {
     private TextView addFieldLabel(LinearLayout parent, String text) {
         TextView label = new TextView(this);
         label.setText(text.toUpperCase(java.util.Locale.getDefault()));
-        label.setTextColor(getColor(R.color.native_muted));
+        label.setTextColor(theme.color("muted"));
         label.setTextSize(10);
         label.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         label.setLetterSpacing(0.08f);
@@ -396,11 +396,11 @@ public class NativeHabitsActivity extends Activity {
         input.setHint(hint);
         input.setInputType(inputType);
         input.setImeOptions(EditorInfo.IME_ACTION_NEXT);
-        input.setTextColor(getColor(R.color.native_ink));
-        input.setHintTextColor(getColor(R.color.native_secondary));
+        input.setTextColor(theme.color("text"));
+        input.setHintTextColor(theme.color("dim"));
         input.setTextSize(14);
         input.setPadding(dp(12), 0, dp(12), 0);
-        input.setBackgroundResource(R.drawable.native_input_background);
+        input.setBackgroundResource(theme.drawable(this, "native_input_background"));
         return input;
     }
 

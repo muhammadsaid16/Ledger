@@ -58,6 +58,10 @@ final class WidgetTheme {
             return resource(context, "drawable", name);
         }
 
+        int activityStyle(Context context) {
+            return resource(context, "style", "native_theme");
+        }
+
         private int resource(Context context, String type, String name) {
             int result = context.getResources().getIdentifier(
                     name + "_" + id.replace('-', '_'), type, context.getPackageName());

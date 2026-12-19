@@ -26,6 +26,7 @@ public class WidgetThemeActivity extends Activity {
 
     private void render(int scrollY) {
         WidgetTheme.Palette current = WidgetTheme.get(this);
+        setTheme(current.activityStyle(this));
         getWindow().setStatusBarColor(current.color("canvas"));
         getWindow().setNavigationBarColor(current.color("canvas"));
         int flags = current.isLight()

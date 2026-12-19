@@ -1,12 +1,14 @@
 import groovy.json.JsonSlurper
 
-// The web app and Android widgets read the same palette catalog.
+// The web app, native habit manager, and widgets read the same palette catalog.
 def catalogFile = rootProject.file('../shared/themes.json')
 def themeResources = layout.buildDirectory.dir('generated/res/widgetThemes')
 def templateDirectory = file('src/main/res')
 def templateNames = [
     'layout/widget_today_habits.xml',
     'layout/widget_today_habit_row.xml',
+    'layout/activity_native_habits.xml',
+    'layout/native_habit_row.xml',
     'drawable/widget_background.xml',
     'drawable/widget_check_open.xml',
     'drawable/widget_check_done.xml',
@@ -17,12 +19,20 @@ def templateNames = [
     'drawable/native_callout_background.xml',
     'drawable/native_card_background.xml',
     'drawable/native_text_button.xml',
+    'drawable/native_primary_button.xml',
+    'drawable/native_secondary_button.xml',
+    'drawable/native_day_selected.xml',
+    'drawable/native_day_unselected.xml',
+    'drawable/native_target_badge.xml',
+    'drawable/native_input_background.xml',
+    'drawable/native_numeric_card_background.xml',
+    'drawable/native_add_icon.xml',
 ]
 def colorTokens = [
     native_canvas: 'canvas', native_surface_alt: 'sidebar', native_surface_raised: 'raised',
     native_ink: 'text', native_muted: 'muted', native_secondary: 'dim',
     native_accent: 'gold', native_on_accent: 'on-gold', native_border: 'line',
-    native_ripple: 'gold-wash', widget_white: 's1',
+    native_ripple: 'gold-wash', native_danger: 'danger', widget_white: 's1',
 ]
 
 def androidColor = { String value ->
@@ -50,6 +60,32 @@ def generateWidgetThemes = tasks.register('generateWidgetThemes') {
             palette.variables.each { token, value ->
                 String name = token.substring('--ob-'.length()).replace('-', '_')
                 colors.append("    <color name=\"widget_${suffix}_${name}\">${androidColor(value)}</color>\n")
+            }
+            // Style platform dialogs and controls too; XML surfaces alone do not theme them.
+            def attributes = [
+                colorAccent: 'gold', colorBackground: 'canvas', colorForeground: 'text',
+                textColorPrimary: 'text', textColorSecondary: 'muted', textColorHint: 'dim',
+                textColorLink: 'gold', colorControlNormal: 'muted',
+                colorControlActivated: 'gold', colorControlHighlight: 'gold-wash',
+                statusBarColor: 'canvas', navigationBarColor: 'canvas',
+            ]
+            String dialogParent = palette.category == 'light'
+                ? 'android:style/Theme.Material.Light.Dialog.Alert'
+                : 'android:style/Theme.Material.Dialog.Alert'
+            [native_theme: 'NativeHabitsTheme', native_dialog_theme: dialogParent].each { name, parent ->
+                colors.append("    <style name=\"${name}_${suffix}\" parent=\"${parent}\">\n")
+                attributes.each { attribute, token ->
+                    colors.append("        <item name=\"android:${attribute}\">@color/widget_${suffix}_${token.replace('-', '_')}</item>\n")
+                }
+                colors.append("        <item name=\"android:windowLightStatusBar\">${palette.category == 'light'}</item>\n")
+                colors.append("        <item name=\"android:windowLightNavigationBar\">${palette.category == 'light'}</item>\n")
+                if (name == 'native_theme') {
+                    colors.append("        <item name=\"android:windowBackground\">@color/widget_${suffix}_canvas</item>\n")
+                    colors.append("        <item name=\"android:alertDialogTheme\">@style/native_dialog_theme_${suffix}</item>\n")
+                } else {
+                    colors.append("        <item name=\"android:windowBackground\">@drawable/native_callout_background_${suffix}</item>\n")
+                }
+                colors.append('    </style>\n')
             }
             templateNames.each { template ->
                 String xml = new File(templateDirectory, template).getText('UTF-8')
