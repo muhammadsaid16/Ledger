@@ -13,6 +13,14 @@ asynchronous collection invalidation. Completion clicks send the desired state s
 repeated taps on a row that has not redrawn cannot toggle it back. The action receiver
 keeps its broadcast pending until the launcher update has been submitted.
 
+Widget actions synthesize the click and completion pop from `src/audio.ts` with
+native `AudioTrack`, using the same exponential frequency and gain ramps. Only
+committed changes make a sound; repeated completion taps are silent, and numeric
+habits play the pop only when crossing their target. Playback reads `soundEnabled`
+from Room (falling back to imported browser preferences) and uses media volume.
+The broadcast remains pending through playback, with a bounded cleanup callback,
+so sounds work when the app is closed without keeping an activity or service alive.
+
 The web interface uses Dexie as a view cache on Android. Startup reads Room before
 mounting React. Dexie changes are sent as field patches through `LedgerDataPlugin`,
 with a persistent pending-operation queue and transaction IDs acknowledged by Room.

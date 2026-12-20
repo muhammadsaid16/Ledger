@@ -40,6 +40,11 @@ export const AccountView: React.FC<AccountViewProps> = ({
 }) => {
   const detectedTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
   const [soundOn, setSoundOn] = useState<boolean>(sound.isEnabled());
+  useEffect(() => {
+    const refreshSound = () => setSoundOn(sound.isEnabled());
+    window.addEventListener('ledger:native-changed', refreshSound);
+    return () => window.removeEventListener('ledger:native-changed', refreshSound);
+  }, []);
   const [importStatus, setImportStatus] = useState<string | null>(null);
   const [showResetOptions, setShowResetOptions] = useState<boolean>(false);
   const [showWipeModal, setShowWipeModal] = useState<boolean>(false);
@@ -378,7 +383,7 @@ export const AccountView: React.FC<AccountViewProps> = ({
 
               <div className="flex items-center gap-2 pt-1">
                 <a
-                  href="https://ledger-v7.vercel.app/downloads/ledger.apk?v=1.4.1"
+                  href="https://ledger-v7.vercel.app/downloads/ledger.apk?v=1.4.2"
                   download="ledger.apk"
                   className="flex-1 py-2.5 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-sm active:scale-[0.98] text-center"
                 >

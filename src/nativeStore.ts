@@ -93,6 +93,8 @@ async function mirror(state: NativeState) {
   });
   const theme = state.settings?.find((setting: RecordValue) => setting.key === 'activeThemeId')?.value;
   if (typeof theme === 'string') localStorage.setItem('routinix_active_theme_id', theme);
+  const soundEnabled = state.settings?.find((setting: RecordValue) => setting.key === 'soundEnabled')?.value;
+  if (typeof soundEnabled === 'boolean') localStorage.setItem('routinix_sound_enabled', String(soundEnabled));
   localStorage.setItem('routinix_habits_v1', JSON.stringify(state.habits));
   localStorage.setItem('routinix_entries_v1', JSON.stringify(state.entries));
   revision = state.revision;

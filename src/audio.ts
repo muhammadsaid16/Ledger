@@ -23,6 +23,9 @@ class SoundFX {
   }
 
   public isEnabled(): boolean {
+    // Native imports and shared settings can change while this instance lives.
+    const saved = localStorage.getItem('routinix_sound_enabled') ?? localStorage.getItem('apex_sound_enabled');
+    if (saved !== null) this.soundEnabled = saved !== 'false';
     return this.soundEnabled;
   }
 
@@ -36,7 +39,7 @@ class SoundFX {
 
   // Crisp mechanical tactile click (like Linear / Notion Calendar)
   public playClick() {
-    if (!this.soundEnabled) return;
+    if (!this.isEnabled()) return;
     try {
       this.initCtx();
       if (!this.ctx) return;
@@ -63,7 +66,7 @@ class SoundFX {
 
   // Soft subtle pop for completion
   public playComplete() {
-    if (!this.soundEnabled) return;
+    if (!this.isEnabled()) return;
     try {
       this.initCtx();
       if (!this.ctx) return;

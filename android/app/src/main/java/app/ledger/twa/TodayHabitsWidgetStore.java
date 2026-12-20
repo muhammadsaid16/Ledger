@@ -20,6 +20,7 @@ import java.util.UUID;
 
 /** Android-owned habit and completion data used directly by the home-screen widget. */
 final class TodayHabitsWidgetStore {
+    enum Change { NONE, UPDATED, COMPLETED }
     private static final String PREFS = "today_habits_widget";
     private static final String HABITS_KEY = "android_habits_v2";
     private static final String ENTRIES_KEY = "android_entries_v2";
@@ -146,8 +147,8 @@ final class TodayHabitsWidgetStore {
         return result;
     }
 
-    static synchronized boolean toggle(Context context, String habitId, String date) {
-        if (habitId == null || !today().equals(date)) return false;
+    static synchronized Change toggle(Context context, String habitId, String date) {
+        if (habitId == null || !today().equals(date)) return Change.NONE;
         HabitRow selected = null;
         for (HabitRow row : getTodayHabits(context)) {
             if (row.id.equals(habitId)) {
@@ -155,35 +156,36 @@ final class TodayHabitsWidgetStore {
                 break;
             }
         }
-        if (selected == null) return false;
+        if (selected == null) return Change.NONE;
         writeCompletion(context, selected, !selected.completed,
                 selected.completed ? 0 : Math.max(1, selected.targetValue));
-        return true;
+        return selected.completed ? Change.UPDATED : Change.COMPLETED;
     }
 
-    static synchronized boolean setCompleted(Context context, String habitId, String date, boolean completed) {
-        if (habitId == null || !today().equals(date)) return false;
+    static synchronized Change setCompleted(Context context, String habitId, String date, boolean completed) {
+        if (habitId == null || !today().equals(date)) return Change.NONE;
         for (HabitRow row : getTodayHabits(context)) {
             if (row.id.equals(habitId)) {
-                if (row.completed != completed) writeCompletion(context, row, completed,
-                        completed ? Math.max(1, row.targetValue) : 0);
-                return true;
+                if (row.completed == completed) return Change.NONE;
+                writeCompletion(context, row, completed, completed ? Math.max(1, row.targetValue) : 0);
+                return completed ? Change.COMPLETED : Change.UPDATED;
             }
         }
-        return false;
+        return Change.NONE;
     }
 
-    static synchronized boolean stepValue(Context context, String habitId, String date, int delta) {
-        if (habitId == null || !today().equals(date) || (delta != -1 && delta != 1)) return false;
+    static synchronized Change stepValue(Context context, String habitId, String date, int delta) {
+        if (habitId == null || !today().equals(date) || (delta != -1 && delta != 1)) return Change.NONE;
         for (HabitRow habit : getTodayHabits(context)) {
             if (!habit.id.equals(habitId) || habit.targetValue <= 0) continue;
             long maximum = Math.min(Integer.MAX_VALUE, (long) habit.targetValue * 2);
             int next = (int) Math.max(0L, Math.min(maximum,
                     (long) habit.currentValue + delta));
+            if (next == habit.currentValue) return Change.NONE;
             writeCompletion(context, habit, next >= habit.targetValue, next);
-            return true;
+            return !habit.completed && next >= habit.targetValue ? Change.COMPLETED : Change.UPDATED;
         }
-        return false;
+        return Change.NONE;
     }
 
     static synchronized boolean addHabit(Context context, String title, String description,
