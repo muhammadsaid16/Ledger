@@ -5,6 +5,14 @@ The launcher is a Capacitor activity with the full Ledger interface bundled offl
 and its action receiver use that same repository. Database work runs on its serial IO
 executor; application and widget refreshes follow a committed write.
 
+The widget takes one transactional snapshot for its date, progress, and rows.
+Android 12+ receives a `RemoteCollectionItems` collection in the same widget update.
+Android 7–11 uses a service whose intent carries those immutable rows and whose
+identity includes the database revision, day, and palette. Neither path depends on
+asynchronous collection invalidation. Completion clicks send the desired state so
+repeated taps on a row that has not redrawn cannot toggle it back. The action receiver
+keeps its broadcast pending until the launcher update has been submitted.
+
 The web interface uses Dexie as a view cache on Android. Startup reads Room before
 mounting React. Dexie changes are sent as field patches through `LedgerDataPlugin`,
 with a persistent pending-operation queue and transaction IDs acknowledged by Room.

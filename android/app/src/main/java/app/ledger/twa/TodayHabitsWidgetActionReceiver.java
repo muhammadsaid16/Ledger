@@ -19,11 +19,17 @@ public class TodayHabitsWidgetActionReceiver extends BroadcastReceiver {
                 } else if (TodayHabitsWidgetProvider.OP_DECREASE.equals(operation)) {
                     TodayHabitsWidgetStore.stepValue(context, habitId, date, -1);
                 } else if (operation == null || TodayHabitsWidgetProvider.OP_TOGGLE.equals(operation)) {
-                    TodayHabitsWidgetStore.toggle(context, habitId, date);
+                    if (intent.hasExtra(TodayHabitsWidgetProvider.EXTRA_COMPLETED)) {
+                        TodayHabitsWidgetStore.setCompleted(context, habitId, date,
+                                intent.getBooleanExtra(TodayHabitsWidgetProvider.EXTRA_COMPLETED, false));
+                    } else {
+                        // Pending intents from widgets placed before the upgrade.
+                        TodayHabitsWidgetStore.toggle(context, habitId, date);
+                    }
                 } else {
                     return;
                 }
-                TodayHabitsWidgetProvider.refreshAll(context);
+                TodayHabitsWidgetProvider.refreshNow(context);
             } finally { pending.finish(); }
         });
     }

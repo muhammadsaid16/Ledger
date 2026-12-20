@@ -54,6 +54,35 @@ final class TodayHabitsWidgetStore {
 
     private TodayHabitsWidgetStore() {}
 
+    static final class Snapshot {
+        final String date;
+        final String displayDate;
+        final long revision;
+        final boolean hasHabits;
+        final List<HabitRow> habits;
+
+        Snapshot(Calendar now, long revision, List<HabitRow> allHabits) {
+            date = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(now.getTime());
+            displayDate = new SimpleDateFormat("EEEE, MMM d", Locale.US).format(now.getTime());
+            this.revision = revision;
+            hasHabits = !allHabits.isEmpty();
+            List<HabitRow> scheduled = new ArrayList<>();
+            for (HabitRow habit : allHabits) if (habit.scheduledToday) scheduled.add(habit);
+            habits = Collections.unmodifiableList(scheduled);
+        }
+    }
+
+    static synchronized Snapshot snapshot(Context context) {
+        ensureMigrated(context);
+        LedgerDatabase database = LedgerDatabase.get(context);
+        return database.runInTransaction(() -> {
+            Calendar now = Calendar.getInstance();
+            LedgerRecord revision = database.records().find("_meta", "revision");
+            return new Snapshot(now, revision == null ? 0 : Long.parseLong(revision.json),
+                    getAllHabits(context, now));
+        });
+    }
+
     static synchronized boolean hasHabits(Context context) {
         return getAllHabits(context).size() > 0;
     }
@@ -63,10 +92,16 @@ final class TodayHabitsWidgetStore {
     }
 
     static synchronized List<HabitRow> getAllHabits(Context context) {
+        return getAllHabits(context, Calendar.getInstance());
+    }
+
+    private static List<HabitRow> getAllHabits(Context context, Calendar now) {
         ensureMigrated(context);
         JSONArray habits = readArray(context, HABITS_KEY);
-        Map<String, JSONObject> entries = getTodayEntries(context);
-        int day = dayOfWeek();
+        String date = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(now.getTime());
+        Map<String, JSONObject> entries = getTodayEntries(context, date);
+        int androidDay = now.get(Calendar.DAY_OF_WEEK);
+        int day = androidDay == Calendar.SUNDAY ? 7 : androidDay - 1;
         List<HabitRow> rows = new ArrayList<>();
         for (int i = 0; i < habits.length(); i++) {
             JSONObject habit = habits.optJSONObject(i);
@@ -126,8 +161,8 @@ final class TodayHabitsWidgetStore {
         return true;
     }
 
-    static synchronized boolean setCompleted(Context context, String habitId, boolean completed) {
-        if (habitId == null) return false;
+    static synchronized boolean setCompleted(Context context, String habitId, String date, boolean completed) {
+        if (habitId == null || !today().equals(date)) return false;
         for (HabitRow row : getTodayHabits(context)) {
             if (row.id.equals(habitId)) {
                 if (row.completed != completed) writeCompletion(context, row, completed,
@@ -268,13 +303,12 @@ final class TodayHabitsWidgetStore {
         return false;
     }
 
-    private static Map<String, JSONObject> getTodayEntries(Context context) {
+    private static Map<String, JSONObject> getTodayEntries(Context context, String date) {
         JSONArray entries = readArray(context, ENTRIES_KEY);
         Map<String, JSONObject> result = new HashMap<>();
-        String today = today();
         for (int i = 0; i < entries.length(); i++) {
             JSONObject entry = entries.optJSONObject(i);
-            if (entry != null && today.equals(entry.optString("date"))) {
+            if (entry != null && date.equals(entry.optString("date"))) {
                 result.put(entry.optString("habitId"), entry);
             }
         }
@@ -423,8 +457,4 @@ final class TodayHabitsWidgetStore {
         return new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date());
     }
 
-    private static int dayOfWeek() {
-        int androidDay = Calendar.getInstance().get(Calendar.DAY_OF_WEEK);
-        return androidDay == Calendar.SUNDAY ? 7 : androidDay - 1;
-    }
 }

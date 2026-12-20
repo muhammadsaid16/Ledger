@@ -1,87 +1,48 @@
 package app.ledger.twa;
 
 import android.content.Intent;
-import android.view.View;
 import android.widget.RemoteViews;
 import android.widget.RemoteViewsService;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
+/** Snapshot adapter for Android 7–11; Android 12+ receives collections directly. */
 public class TodayHabitsWidgetService extends RemoteViewsService {
+    static final String EXTRA_ROWS = "widget_snapshot_rows";
+    static final String EXTRA_VIEW_TYPES = "widget_snapshot_view_types";
+
     @Override
     public RemoteViewsFactory onGetViewFactory(Intent intent) {
-        return new HabitsFactory();
+        ArrayList<RemoteViews> rows = intent.getParcelableArrayListExtra(EXTRA_ROWS);
+        return new HabitsFactory(rows == null ? Collections.emptyList() : rows,
+                intent.getIntExtra(EXTRA_VIEW_TYPES, 1));
     }
 
-    private final class HabitsFactory implements RemoteViewsFactory {
-        private List<TodayHabitsWidgetStore.HabitRow> habits;
-        private WidgetTheme.Palette theme;
+    private static final class HabitsFactory implements RemoteViewsFactory {
+        private final List<RemoteViews> rows;
+        private final int viewTypeCount;
 
-        @Override public void onCreate() {
-            // Service creation runs on the main thread. Android loads rows through
-            // onDataSetChanged on the binder worker before reading the collection.
-            theme = WidgetTheme.get(TodayHabitsWidgetService.this);
-            habits = java.util.Collections.emptyList();
+        HabitsFactory(List<RemoteViews> rows, int viewTypeCount) {
+            this.rows = Collections.unmodifiableList(new ArrayList<>(rows));
+            this.viewTypeCount = Math.max(1, viewTypeCount);
         }
-        @Override public void onDataSetChanged() { load(); }
-        @Override public void onDestroy() { habits = null; }
-        @Override public int getCount() { return habits == null ? 0 : habits.size(); }
+
+        // The adapter intent carries the exact rows used for the summary. No
+        // main-thread database access or later reload can mix saved revisions.
+        @Override public void onCreate() {}
+        @Override public void onDataSetChanged() {}
+        @Override public void onDestroy() {}
+        @Override public int getCount() { return rows.size(); }
         @Override public RemoteViews getLoadingView() { return null; }
-        @Override public int getViewTypeCount() { return WidgetTheme.all(TodayHabitsWidgetService.this).size(); }
+        @Override public int getViewTypeCount() { return viewTypeCount; }
         @Override public long getItemId(int position) { return position; }
         @Override public boolean hasStableIds() { return false; }
 
         @Override
         public RemoteViews getViewAt(int position) {
-            if (habits == null || position < 0 || position >= habits.size()) return null;
-            TodayHabitsWidgetStore.HabitRow habit = habits.get(position);
-            RemoteViews row = new RemoteViews(getPackageName(),
-                    theme.layout(TodayHabitsWidgetService.this, "widget_today_habit_row"));
-            row.setTextViewText(R.id.widget_habit_title, habit.title);
-            row.setImageViewResource(R.id.widget_habit_check,
-                    habit.completed ? theme.drawable(TodayHabitsWidgetService.this, "widget_check_icon")
-                            : android.R.color.transparent);
-            row.setInt(R.id.widget_habit_check, "setBackgroundResource",
-                    theme.drawable(TodayHabitsWidgetService.this,
-                            habit.completed ? "widget_check_done" : "widget_check_open"));
-
-            row.setTextViewText(R.id.widget_habit_description, habit.description);
-            row.setViewVisibility(R.id.widget_habit_description,
-                    habit.description.isEmpty() ? View.GONE : View.VISIBLE);
-            row.setContentDescription(R.id.widget_habit_toggle, getString(habit.completed
-                    ? R.string.widget_undo_habit : R.string.widget_complete_habit, habit.title));
-            row.setOnClickFillInIntent(R.id.widget_habit_toggle,
-                    actionIntent(habit.id, TodayHabitsWidgetProvider.OP_TOGGLE));
-
-            row.setViewVisibility(R.id.widget_numeric_stepper,
-                    habit.targetValue > 0 ? View.VISIBLE : View.GONE);
-            row.setTextViewText(R.id.widget_numeric_value, getString(R.string.widget_numeric_format,
-                    habit.currentValue, habit.targetValue, habit.unit).trim());
-            row.setContentDescription(R.id.widget_decrease,
-                    getString(R.string.widget_decrease_habit, habit.title));
-            row.setContentDescription(R.id.widget_increase,
-                    getString(R.string.widget_increase_habit, habit.title));
-            row.setBoolean(R.id.widget_decrease, "setEnabled", habit.currentValue > 0);
-            row.setBoolean(R.id.widget_increase, "setEnabled",
-                    habit.currentValue < Math.min(Integer.MAX_VALUE, (long) habit.targetValue * 2));
-            row.setOnClickFillInIntent(R.id.widget_decrease,
-                    actionIntent(habit.id, TodayHabitsWidgetProvider.OP_DECREASE));
-            row.setOnClickFillInIntent(R.id.widget_increase,
-                    actionIntent(habit.id, TodayHabitsWidgetProvider.OP_INCREASE));
-            return row;
-        }
-
-        private Intent actionIntent(String habitId, String operation) {
-            Intent intent = new Intent();
-            intent.putExtra(TodayHabitsWidgetProvider.EXTRA_HABIT_ID, habitId);
-            intent.putExtra(TodayHabitsWidgetProvider.EXTRA_DATE, TodayHabitsWidgetStore.today());
-            intent.putExtra(TodayHabitsWidgetProvider.EXTRA_OPERATION, operation);
-            return intent;
-        }
-
-        private void load() {
-            theme = WidgetTheme.get(TodayHabitsWidgetService.this);
-            habits = TodayHabitsWidgetStore.getTodayHabits(TodayHabitsWidgetService.this);
+            return position < 0 || position >= rows.size() ? null : rows.get(position);
         }
     }
 }

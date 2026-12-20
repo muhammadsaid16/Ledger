@@ -13,16 +13,15 @@ import android.content.res.Configuration;
 import android.view.View;
 import android.widget.RemoteViews;
 
-import java.text.SimpleDateFormat;
-import java.util.Date;
+import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
 public class TodayHabitsWidgetProvider extends AppWidgetProvider {
     static final String ACTION_TOGGLE = "app.ledger.twa.action.TOGGLE_TODAY_HABIT";
     static final String EXTRA_HABIT_ID = "habit_id";
     static final String EXTRA_DATE = "habit_date";
     static final String EXTRA_OPERATION = "habit_operation";
+    static final String EXTRA_COMPLETED = "habit_completed";
     static final String OP_TOGGLE = "toggle";
     static final String OP_INCREASE = "increase";
     static final String OP_DECREASE = "decrease";
@@ -66,14 +65,17 @@ public class TodayHabitsWidgetProvider extends AppWidgetProvider {
         LedgerRepository.IO.execute(() -> refreshNow(context.getApplicationContext()));
     }
 
-    private static void refreshNow(Context context) {
+    // Called directly by an action already on IO so its broadcast stays alive
+    // until both the committed data and the launcher presentation are updated.
+    static void refreshNow(Context context) {
         AppWidgetManager manager = AppWidgetManager.getInstance(context);
         int[] ids = manager.getAppWidgetIds(new ComponentName(context, TodayHabitsWidgetProvider.class));
         for (int widgetId : ids) updateWidget(context, manager, widgetId);
     }
 
     private static void updateWidget(Context context, AppWidgetManager manager, int widgetId) {
-        List<TodayHabitsWidgetStore.HabitRow> habits = TodayHabitsWidgetStore.getTodayHabits(context);
+        TodayHabitsWidgetStore.Snapshot snapshot = TodayHabitsWidgetStore.snapshot(context);
+        List<TodayHabitsWidgetStore.HabitRow> habits = snapshot.habits;
         int complete = 0;
         for (TodayHabitsWidgetStore.HabitRow habit : habits) if (habit.completed) complete++;
 
@@ -89,8 +91,7 @@ public class TodayHabitsWidgetProvider extends AppWidgetProvider {
         views.setProgressBar(R.id.widget_progress_bar, 100, percentage, false);
         views.setContentDescription(R.id.widget_day_progress,
                 context.getString(R.string.widget_progress_description, complete, habits.size(), percentage));
-        views.setTextViewText(R.id.widget_date,
-                new SimpleDateFormat("EEEE, MMM d", Locale.US).format(new Date()));
+        views.setTextViewText(R.id.widget_date, snapshot.displayDate);
         Bundle options = manager.getAppWidgetOptions(widgetId);
         boolean landscape = context.getResources().getConfiguration().orientation
                 == Configuration.ORIENTATION_LANDSCAPE;
@@ -103,13 +104,33 @@ public class TodayHabitsWidgetProvider extends AppWidgetProvider {
         views.setViewVisibility(R.id.widget_day_progress, compact ? View.GONE : View.VISIBLE);
         views.setViewVisibility(R.id.widget_compact_progress, compact ? View.VISIBLE : View.GONE);
         views.setTextViewText(R.id.widget_empty, context.getString(
-                TodayHabitsWidgetStore.hasHabits(context)
+                snapshot.hasHabits
                         ? R.string.widget_empty_today
                         : R.string.widget_empty_not_loaded));
 
-        Intent serviceIntent = new Intent(context, TodayHabitsWidgetService.class);
-        serviceIntent.setData(Uri.parse("todayhabits://overview/" + widgetId + "/" + theme.id));
-        views.setRemoteAdapter(R.id.widget_habit_list, serviceIntent);
+        ArrayList<RemoteViews> rows = new ArrayList<>();
+        for (TodayHabitsWidgetStore.HabitRow habit : habits) {
+            rows.add(TodayHabitsWidgetRows.render(context, theme, habit, snapshot.date));
+        }
+        int viewTypeCount = WidgetTheme.all(context).size();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            // Deliver the count, progress, and every row in one launcher update.
+            // There is no separate asynchronous factory cache to invalidate.
+            RemoteViews.RemoteCollectionItems.Builder items = new RemoteViews.RemoteCollectionItems.Builder()
+                    .setHasStableIds(false).setViewTypeCount(viewTypeCount);
+            for (int index = 0; index < rows.size(); index++) items.addItem(index, rows.get(index));
+            views.setRemoteAdapter(R.id.widget_habit_list, items.build());
+        } else {
+            Intent serviceIntent = new Intent(context, TodayHabitsWidgetService.class);
+            // Android compares adapter intents without extras. Give each saved
+            // revision its own identity, including the date and selected palette.
+            serviceIntent.setData(new Uri.Builder().scheme("todayhabits").authority("snapshot")
+                    .appendPath(Integer.toString(widgetId)).appendPath(theme.id)
+                    .appendPath(snapshot.date).appendPath(Long.toString(snapshot.revision)).build());
+            serviceIntent.putParcelableArrayListExtra(TodayHabitsWidgetService.EXTRA_ROWS, rows);
+            serviceIntent.putExtra(TodayHabitsWidgetService.EXTRA_VIEW_TYPES, viewTypeCount);
+            views.setRemoteAdapter(R.id.widget_habit_list, serviceIntent);
+        }
         views.setEmptyView(R.id.widget_habit_list, R.id.widget_empty);
 
         Intent toggleIntent = new Intent(context, TodayHabitsWidgetActionReceiver.class);
@@ -136,7 +157,6 @@ public class TodayHabitsWidgetProvider extends AppWidgetProvider {
         views.setOnClickPendingIntent(R.id.widget_theme_button, openTheme);
 
         manager.updateAppWidget(widgetId, views);
-        manager.notifyAppWidgetViewDataChanged(widgetId, R.id.widget_habit_list);
     }
 
     private static int mutableFlag() {

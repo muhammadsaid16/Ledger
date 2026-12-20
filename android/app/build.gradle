@@ -60,8 +60,8 @@ android {
         javaCompileOptions {
             annotationProcessorOptions { arguments += ["room.schemaLocation": "$projectDir/schemas".toString()] }
         }
-        versionCode 17
-        versionName "1.4.0"
+        versionCode 18
+        versionName "1.4.1"
 
         // The name for the application
         resValue "string", "appName", twaManifest.name
